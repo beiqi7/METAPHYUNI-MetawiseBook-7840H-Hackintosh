@@ -1,0 +1,12 @@
+# macOS system files
+.DS_Store
+._*
+.Spotlight-V100
+.Trashes
+.fseventsd
+
+# OpenCore logs & local backups
+opencore-*.txt
+*.bak
+EFI/Microsoft/
+EFI/OC/Kexts-Backup*
