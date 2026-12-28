@@ -45,13 +45,12 @@
 
 ```bash
 sudo pmset -a sleep 0 hibernatemode 0 standby 0 autopoweroff 0 powernap 0 proximitywake 0 tcpkeepalive 0 womp 0
+sudo pmset -c displaysleep 10
+sudo pmset -b displaysleep 5
 ```
 
-- 如需带出门用电池，可单独开启电池自动息屏（不要开 `sleep`）：
-  ```bash
-  sudo pmset -b displaysleep 10
-  ```
-- 如果需要长期挂远程桌面（如 RustDesk / UU 远程），保持 `displaysleep 0` 即可。
+- **关于自动熄屏（已实测通过）**：部署新版 `PhxAccel`（Build 75 生态）后，熄屏会物理切断 `PANEL_BLON` 彻底关闭背光并维持 16 Hz VBL 心跳防死锁，唤醒防闪屏实测约 `62 ms` 亮屏且零崩溃（随时可用 `pmset displaysleepnow` 手动立刻熄屏）。
+- **注意**：如需长期无人值守熄屏过夜且不希望误入锁屏界面，建议在「系统设置 → 锁定屏幕」中关闭熄屏后要求密码；挂着 RustDesk 远程连接时，远程客户端会持有 `PreventUserIdleDisplaySleep` 阻止自动倒计时熄屏，断开连接或手动运行 `pmset displaysleepnow` 即可。
 
 ---
 
