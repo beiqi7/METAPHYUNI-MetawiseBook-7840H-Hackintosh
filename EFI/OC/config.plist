@@ -539,7 +539,7 @@
 				<key>BundlePath</key>
 				<string>AirportMtkWlan.kext</string>
 				<key>Comment</key>
-				<string>MediaTek RZ608 14C3:0608 Native Wi-Fi (Tahoe WiFi-Only v2.4.8)</string>
+				<string>MediaTek RZ608 14C3:0608 Native Wi-Fi + AWDL/AirDrop (Tahoe FullAWDL v2.4.8)</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
@@ -755,7 +755,7 @@
 				<key>BundlePath</key>
 				<string>PhxBringup.kext</string>
 				<key>Comment</key>
-				<string>nullarc AMD RDNA3 780M GPU bringup (built from main)</string>
+				<string>AMD RDNA3 780M GPU bringup Build 75 (from lhdswl/mechrevo-wujie14-macos-tahoe, derived from nullarc)</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
