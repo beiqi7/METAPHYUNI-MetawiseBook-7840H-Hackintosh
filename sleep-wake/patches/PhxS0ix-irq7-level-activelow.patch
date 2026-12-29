@@ -1,0 +1,40 @@
+# Xuanpai Xuanzhixing (METAPHYUNI MetawiseBook 7840H) PhxS0ix IOAPIC IRQ 7 Patch
+#
+# Base:     lhdswl/mechrevo-wujie14-macos-tahoe (v43)
+#           scripts/macmini/phxs0ix/PhxS0ix.cpp (v21.5.0)
+# License:  MIT or GPL-2.0-only (matching upstream PhxS0ix.cpp)
+#
+# Why this patch is required on Xuanpai MetawiseBook:
+#   Xuanpai boots with `-vi2c-force-polling`, so VoodooGPIOAMD does not
+#   reconfigure IOAPIC IRQ 7 (AMDI0030 FCH GPIO controller summary IRQ,
+#   IOAPIC redirection table register 0x1E) during normal runtime. As a result,
+#   IRQ 7 stays at the BIOS default 0x00010047 (Masked + Edge + ActiveHigh),
+#   whereas AMDI0030 requires Level + ActiveLow (bit 13 | bit 15 = 0xA000).
+#   Upstream `debug.phxs0ix_gpio_wake=7` only clears the mask bit (bit 16),
+#   leaving IRQ 7 in Edge/ActiveHigh so GPIO 0 power-button wakes are lost.
+#
+#   Adding bit 3 (`gGpioWake & 8`, i.e., `debug.phxs0ix_gpio_wake=15`) sets
+#   Level + ActiveLow (0xA000) ONLY during the single-CPU IF=0 Deep Idle halt
+#   window and immediately restores the exact saved `savIrq7` register value
+#   on wake (line 742), avoiding any concurrent IOAPIC IOREGSEL/IOWIN access
+#   with AppleAPICInterruptController during normal execution.
+#
+# Apply inside upstream wujie14-study repository root:
+#   patch -p1 < PhxS0ix-irq7-level-activelow.patch
+
+--- a/scripts/macmini/phxs0ix/PhxS0ix.cpp
++++ b/scripts/macmini/phxs0ix/PhxS0ix.cpp
+@@ -666,8 +666,11 @@
+                 armPin(p2, savP2, armedP2);
+             if ((gGpioWake & 4) && gIoapicReg != nullptr) {
+                 savIrq7 = ioapicRead(0x1Eu);
+-                if (savIrq7 != 0xFFFFFFFFu && (savIrq7 & (1u << 16))) {
+-                    ioapicWrite(0x1Eu, savIrq7 & ~(1u << 16));
++                if (savIrq7 != 0xFFFFFFFFu && ((savIrq7 & (1u << 16)) || (gGpioWake & 8))) {
++                    uint32_t irq7Val = savIrq7 & ~(1u << 16);
++                    if (gGpioWake & 8)
++                        irq7Val |= (1u << 13) | (1u << 15); // Level, ActiveLow (AMDI0030)
++                    ioapicWrite(0x1Eu, irq7Val);
+                     unmaskedIrq7 = true;
+                 }
+             }

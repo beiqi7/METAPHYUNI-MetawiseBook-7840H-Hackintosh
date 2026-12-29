@@ -449,7 +449,7 @@
 				<key>BundlePath</key>
 				<string>RestrictEvents.kext</string>
 				<key>Comment</key>
-				<string>RestrictEvents 1.1.6 (cpuname, sbvmm)</string>
+				<string>RestrictEvents 1.1.6 (sbvmm; do not use cpuname on Tahoe)</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>
@@ -1900,11 +1900,11 @@
 			<key>HibernateSkipsPicker</key>
 			<false/>
 			<key>HideAuxiliary</key>
-			<false/>
+			<true/>
 			<key>InstanceIdentifier</key>
 			<string></string>
 			<key>LauncherOption</key>
-			<string>Full</string>
+			<string>Disabled</string>
 			<key>LauncherPath</key>
 			<string>Default</string>
 			<key>PickerAttributes</key>
@@ -1989,7 +1989,7 @@
 				<key>Arguments</key>
 				<string></string>
 				<key>Auxiliary</key>
-				<false/>
+				<true/>
 				<key>Comment</key>
 				<string>UEFI Shell for diagnostics</string>
 				<key>Enabled</key>
@@ -2043,7 +2043,7 @@
 				AAAAAAAAAAAAAAAAAAA=
 				</data>
 				<key>boot-args</key>
-				<string>-v keepsyms=1 debug=0x100 revpatch=cpuname,sbvmm ipc_control_port_options=0 -amfipassbeta amfi=0x80 amfi_get_out_of_my_way=0x1 -vi2c-force-polling xhcinudge=1 shdaid=12 phxdebug=1 bt_pcie_srs=1 bt-transport-override=0</string>
+				<string>-v keepsyms=1 debug=0x100 revpatch=sbvmm ipc_control_port_options=0 -amfipassbeta amfi=0x80 amfi_get_out_of_my_way=0x1 -vi2c-force-polling xhcinudge=1 shdaid=12 phxdebug=1 bt_pcie_srs=1 bt-transport-override=0</string>
 				<key>csr-active-config</key>
 				<data>
 				fwgAAA==

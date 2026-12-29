@@ -1,6 +1,22 @@
 # 玄派玄智星墨影 (METAPHYUNI MetawiseBook) 安装后配置与实战避坑指南
 
-本文记录在 **玄派玄智星墨影 (Ryzen 7 7840H / Radeon 780M `1002:15BF` rev `0xC7` / 32 GB)** 上从零跑通 **macOS Tahoe 26.7.5 + Build 75 零拷贝 + 原生 `PhxNativeMetal` + VCN 4.0.2 全格式硬解/硬编** 的完整关键步骤与实机避坑经验。
+本文记录在 **玄派玄智星墨影 (Ryzen 7 7840H / Radeon 780M `1002:15BF` rev `0xC7` / 32 GB)** 上从零跑通 **macOS Tahoe `26.7.5` (`25G450` / XNU `25.6.0`) + Build 75 零拷贝 + 原生 `PhxNativeMetal` + VCN 4.0.2 全格式硬解/硬编 + 可选浅层 Deep Idle 双路唤醒** 的完整关键步骤与实机避坑经验。
+
+> [!CAUTION]
+> **5 条绝对防砖与防丢数据红线（动手前请逐条确认）**：
+> - **必备前提**：始终保留一份**可独立引导进桌面的 OpenCore 应急救砖 U 盘**与完整 EFI 备份。
+> 1. **严禁直接 OTA 升级 macOS**：本配置仅验证于 **macOS Tahoe `26.7.5` (`25G450`, Darwin `25.6.0`)**（`AirportMtk*` `MaxKernel=25.99.99`，AMD Patch `25.4.0–25.99.99`，可选 `PhxS0ix.kext` 严锁 `25.6.0–25.6.99`）。切勿直接点系统更新升 `26.7.6` / `26.8` / `27.x`，极易触发核显/XNU ABI 崩溃或无法进桌面。
+> 2. **严禁开启 FileVault**：在 `amfi=0x80` / `amfi_get_out_of_my_way=0x1` 与 SIP 关闭状态下开启磁盘加密，极易因 Preboot / AuxKC 校验失败**锁死全盘数据**。
+> 3. **严守开机 90 秒 `/var/db/phxboot.pending` 保护锁**：部署 780M M2 加速后，刚进桌面约 90 秒内存在 `/var/db/phxboot.pending`；此窗口内强行重启、断电或测试睡眠，下次开机 `phxboot.sh` 会误判崩溃并写入 `phxboot-off`、清除 `phxfb-boot` 导致 780M 加速失效。操作/重启/测睡前务必确认 `ls /var/db/phxboot.pending` 返回不存在。
+> 4. **严禁盲写 `/dev/disk0s1` 或 `/dev/disk0s2`**：双硬盘或多系统环境 EFI 分区号会变化，挂载或写入前必须先执行 `diskutil list` 核实真实 ESP 分区并保留 `EFI/Microsoft`。
+> 5. **严禁套用无界 14 `2880×1800@120Hz` `edp-on.sh` 与全套 S0i3/EC 脚本**：玄派是 **`2560×1440@165Hz`** 内屏 + **`H_EC (GPE 0x05)`**，照搬无界 14 专属脚本会导致睡醒黑屏/花屏或误写 EC。
+
+### 应急逃生开关速查
+
+- **内核级禁用 `PhxS0ix`**：OpenCore `boot-args` 加 `-phxs0ixoff`（或从应急 U 盘启动）
+- **运行期暂停睡眠守护**：`touch /Users/Shared/gpu/xuanpai-wake/off && sudo pmset -a disablesleep 1 sleep 0`（注意：仅 `touch off` 不会把 `disablesleep` 改回 `1`）
+- **跳过 780M M2 拉起**：`touch /Users/Shared/gpu/phxboot-off`
+- **紧急退出 `PhxNativeMetal`**：`touch /Users/Shared/gpu/phx-native-off`
 
 ---
 
@@ -15,18 +31,25 @@
 2. 将「**内存优化器**（Variable Graphics Memory / UMA 显存）」切换为 **游戏模式 / `4 GB`** 并按提示重启。
 3. AMD 驱动会通过厂商合法接口写入主板 UEFI 变量，关机/重启切回 macOS 后，`VRAM (Total)` 即永久变为 `4 GB`（实测 `phx-fb-size = 4294967296`）。
 
+> [!NOTE]
+> **Windows 改显存后的常见小坑**：在 Windows 下修改 4 GB UMA 并重启后，主板有时会自动把 `Windows Boot Manager` 顶回第一启动项。重启时按玄派启动菜单热键（常见 **`F7` / `F11` / `F12`**）手动切回 `OpenCore`，或进 BIOS 把 `OpenCore` 重新调回第一顺位即可。
+
 > 为什么建议设 `4 GB`：2560×1440 @ 165 Hz 下 Tahoe WindowServer 显存需求高，512 MB 在 `PhxBringup` / PSP 初始化与高刷合成中极易吃紧；32 GB 内存分出 4 GB 后仍余 28 GB，兼顾 macOS 与 Windows。
 
 ---
 
-## 二、解决「拔掉 U 盘无 OpenCore 启动项」
+## 二、解决「拔掉 U 盘无 OpenCore 启动项」与防误触菜单
 
-玄派 / 同方系 BIOS 对内置 NVMe 硬盘往往**忽略默认的 `EFI/BOOT/BOOTx64.efi`**，只认主板 NVRAM 中显式登记过的 UEFI 启动项（如 `Windows Boot Manager`）。因此即使把 `EFI/OC` 拷进内置硬盘且设了 `LauncherOption = Full`，首次仍无法免 U 盘进入 OpenCore。
+玄派 / 同方系 BIOS 对内置 NVMe 硬盘往往**忽略默认的 `EFI/BOOT/BOOTx64.efi`**，只认主板 NVRAM 中显式登记过的 UEFI 启动项（如 `Windows Boot Manager`）。
 
-**解决步骤（约 20 秒）**：
-1. 将本仓库 `EFI/` 中的 `BOOT` 和 `OC` 合并到内置 SSD 的 EFI 分区（保留原有 `EFI/Microsoft` 不动，原 Windows 的 `EFI/BOOT/BOOTx64.efi` 可备份为 `BOOTx64.win.bak`）。
-2. 插上带有 OpenCore 的启动 U 盘重启，进入 OpenCore 菜单，选择 **`OpenShell.efi`**（本配置已将 `FullNvramAccess` 设为 `true`）。
-3. 先定位内置 SSD 的 EFI 盘符（同时存在 `Microsoft` 和 `OC` 目录的盘符，通常为 `fs0:` 或 `fs1:`）：
+本仓库开源默认配置采用防呆策略：
+- **`Misc -> Boot -> LauncherOption = Disabled`**：U 盘试机时**不会**往主板 NVRAM 写入指向 U 盘的幽灵启动项；
+- **`Misc -> Boot -> HideAuxiliary = true`** 且 **`OpenShell.efi` `Auxiliary = true`**：平时隐藏 `OpenShell.efi`、`ResetNvramEntry.efi`、`ToggleSipEntry.efi`，防止 5 秒倒计时里误触重开 SIP（会废掉 `PhxAccel`/`NVMTLDriver`）或误清 NVRAM。
+
+**免 U 盘引导部署步骤（约 20 秒）**：
+1. 在 macOS 下先运行 **`diskutil list`** 确认内置 SSD 的真实 EFI 分区编号（**切勿盲目假定为 `disk0s1` 或 `disk0s2`**），挂载后将本仓库 `EFI/` 中的 `BOOT` 和 `OC` 合并到内置 SSD 的 EFI 分区（保留原有 `EFI/Microsoft` 不动，原 Windows 的 `EFI/BOOT/BOOTx64.efi` 可备份为 `BOOTx64.win.bak`）。
+2. 插上带有 OpenCore 的启动 U 盘重启，进入 OpenCore 菜单，按一次 **空格键（Spacebar）** 显示辅助条目，选择 **`OpenShell.efi`**（本配置已将 `FullNvramAccess` 设为 `true`）。
+3. 定位内置 SSD 的 EFI 盘符（同时存在 `Microsoft` 和 `OC` 目录的盘符，通常为 `fs0:` 或 `fs1:`）：
    ```text
    ls fs0:\EFI
    ```
@@ -35,22 +58,43 @@
    bcfg boot add 0 fs0:\EFI\OC\OpenCore.efi "OpenCore"
    reset
    ```
-5. 拔掉 U 盘即可直接进入内置硬盘 OpenCore 双系统引导菜单；选中 macOS 后按一次 `Ctrl + Enter` 可设为默认启动项。
+5. 拔掉 U 盘即可直接进入内置硬盘 OpenCore 双系统引导菜单；选中 macOS 后按一次 `Ctrl + Enter` 可设为默认启动项（之后可按需仅在**内置 SSD 副本**的 `config.plist` 中将 `LauncherOption` 改为 `Full`，U 盘副本保持 `Disabled`）。
 
 ---
 
-## 三、禁用原生 S3 睡眠（防 1 分钟自动睡死）
+## 三、电源策略、自动熄屏与可选浅层 Deep Idle 睡眠
 
-本机 ACPI 仅暴露 `S4 S5`，**不支持原生 S3 睡眠**；macOS 默认休眠/睡眠策略会导致闲置几分钟后直接死机黑屏。首次进系统后请立即在终端执行：
+### 3.1 初装与未启用睡眠模块前：必须先锁死睡眠（防 1 分钟自动睡死）
+
+本机 ACPI 仅暴露 `S4 S5`、不支持传统 S3；在未部署玄派专属浅层睡眠模块前，首次进桌面务必立即在终端执行：
 
 ```bash
-sudo pmset -a sleep 0 hibernatemode 0 standby 0 autopoweroff 0 powernap 0 proximitywake 0 tcpkeepalive 0 womp 0
+sudo pmset -a disablesleep 1 sleep 0 hibernatemode 0 standby 0 autopoweroff 0 powernap 0 proximitywake 0 tcpkeepalive 0 womp 0
 sudo pmset -c displaysleep 10
 sudo pmset -b displaysleep 5
 ```
 
-- **关于自动熄屏（已实测通过）**：部署新版 `PhxAccel`（Build 75 生态）后，熄屏会物理切断 `PANEL_BLON` 彻底关闭背光并维持 16 Hz VBL 心跳防死锁，唤醒防闪屏实测约 `62 ms` 亮屏且零崩溃（随时可用 `pmset displaysleepnow` 手动立刻熄屏）。
-- **注意**：如需长期无人值守熄屏过夜且不希望误入锁屏界面，建议在「系统设置 → 锁定屏幕」中关闭熄屏后要求密码；挂着 RustDesk 远程连接时，远程客户端会持有 `PreventUserIdleDisplaySleep` 阻止自动倒计时熄屏，断开连接或手动运行 `pmset displaysleepnow` 即可。
+- **关于自动熄屏（已实测通过）**：部署新版 `PhxAccel`（Build 75 生态）后，熄屏会物理切断 `PANEL_BLON` 彻底关闭背光并维持 16 Hz VBL 心跳防死锁，唤醒防闪屏实测约 **`62 ms`** 亮屏且零崩溃（随时可用 `pmset displaysleepnow` 手动立刻熄屏）。
+- **注意**：如需长期无人值守熄屏过夜且不希望误入锁屏密码界面，建议在「系统设置 → 锁定屏幕」中关闭熄屏后要求密码；挂着 RustDesk 远程连接时，远程客户端会持有 `PreventUserIdleDisplaySleep` 阻止自动倒计时熄屏，断开连接或手动运行 `pmset displaysleepnow` 即可。
+
+### 3.2 可选启用：玄派浅层 Deep Idle（Zen 4 CC6）+ 合盖 / 电源键双路唤醒
+
+在**完成第四节 780M 完整加速部署**、且系统确认为 **`macOS Tahoe 26.7.5 (25G450) / XNU 25.6.0`** 后，可按需使用本仓库专属适配的 **[`sleep-wake/`](../sleep-wake/README.md)** 模块启用浅层睡眠与双路唤醒：
+
+- **玄派专属适配点**：
+  1. `boot-args` 自动注入 `-phxs0ix_no_rsmu`（不触碰无界 14 ALIB RSMU / EC RAM `0xFE0B0400`）；
+  2. `xuanpai_waked` 在 `/var/db/phxboot.pending` 消失且 GPU 就绪后，配置玄派 `H_EC GPE 0x05 | LID0 0x16`（`gpe_mask = 0x400020`）、`ec_mods=0`、`lps0=0`、`oshint=0`、`dcn_s0i3=0`、`gpio_wake=15`；
+  3. 预编译 `PhxS0ix.kext`（UUID `17E50D17`）附带 2 行 `IOAPIC IRQ 7 Level+ActiveLow` 补丁，解决 `-vi2c-force-polling` 下电源键 `GPIO 0` 中断被吞的问题，并由 `install_shallow_sleep.sh` 强制写入 `MinKernel=25.6.0` / `MaxKernel=25.6.99`；
+  4. 醒来与 `bl_dark 1→0` 亮屏时由 `xuanpai_waked` 调用 `debug.nvaccelfb=9` 解锁送帧，防停帧。
+- **操作入口**（详见 [`sleep-wake/README.md`](../sleep-wake/README.md)）：
+  ```bash
+  cd sleep-wake
+  sudo ./install_shallow_sleep.sh --dry-run    # 先预检（动态探测 ESP，零写入）
+  sudo ./install_shallow_sleep.sh              # 确认后正式安装
+  # 随时一键无损卸载回滚（立即恢复 disablesleep=1, sleep=0）：
+  sudo ./uninstall_shallow_sleep.sh
+  ```
+- **诚实的未验证边界**：插电态已实测通过合盖/开盖 2 次（`59.865 s` / `35.937 s`）+ 菜单睡眠 `93.877 s` 后电源键 `0.58 s` 亮屏；**纯电池整夜掉电速率、连续数十轮循环、以及 `<1W` 真硬件 S0i3（`oshint=1`/`dcn_s0i3=1`）均尚未验证**。
 
 ---
 
@@ -63,14 +107,15 @@ sudo pmset -b displaysleep 5
 ### 前置安全红线（玄派机型务必遵守）
 1. **务必先在「系统设置 → 用户与群组」开启自动登录**，再启用 WindowServer 硬件合成（M2），否则登录界面容易黑屏。
 2. **随身保留一份可引导的 OpenCore 应急 U 盘**。
-3. **绝对不要直接运行上游的 `install_phxbringup_b75_backlight_fix.sh`**：该脚本硬编码了无界 14 的 `OC_DEV="/dev/disk0s2"` / `OC_EFI`，而玄派内置 SSD 的 EFI 分区通常是 `/dev/disk0s1`；且本仓库 EFI **已经包含** Build 75 `PhxBringup.kext`，无需重复覆写。
-4. **绝对不要照搬无界 14 的机型专有文件**：不要安装其 `PhxS0ix.kext`、`PhxCPPC.kext`、`SSDT-DEEPIDLE.aml`、`phxcppcd.sh` 或 `custom-efi`（强绑定无界 14 的 EC / AX200 / SN6140；780M 加速与 VCN 硬解**完全不依赖**它们）。
+3. **绝对不要直接运行上游的 `install_phxbringup_b75_backlight_fix.sh`**：该脚本硬编码了无界 14 的 `OC_DEV="/dev/disk0s2"` / `OC_EFI`，而玄派内置 SSD 的 EFI 分区号可能完全不同（须 `diskutil list` 核实）；且本仓库 EFI **已经包含** Build 75 `PhxBringup.kext`，无需重复覆写。
+4. **绝对不要照搬无界 14 的机型专有文件**：不要安装上游原版未适配的 `PhxS0ix.kext`、`PhxCPPC.kext`、`phxcppcd.sh`、`edp-on.sh`（针对 `2880×1800@120Hz`）或 `custom-efi`（强绑定无界 14 的 `EC0` / AX200 / SN6140）。如需在玄派启用浅层睡眠，请仅使用本仓库 [`sleep-wake/`](../sleep-wake/README.md) 适配模块。
+5. **每次重启后务必等 90 秒金丝雀锁消失**：确认 `/var/db/phxboot.pending` 不存在后再重启或变更配置。
 
 ### 推荐部署顺序
 1. **阶段 1（GPU 底座 + 零拷贝显示）**：
    - 从 [`lhdswl/mechrevo-wujie14-macos-tahoe`](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe) 获取新版 `PhxAccel.kext`（含 DCN 真零拷贝翻页、165 Hz / 60 Hz 切换、亮度滑块修复、IOGVA 能力声明）安装到 `/Library/Extensions/` 并重建 Auxiliary Kernel Cache；
    - 部署 `/Users/Shared/gpu/` 运行时（含 `bringup5` 74 MiB 动态 TMR、`phxboot.sh`、`phxctl`、`mesboot` 与 `linux-firmware` 固件，注意本机 PSP 固件 `SOS 0x002d1664` 的 `LOAD_TOC` 明确要求 **`74 MiB (0x04a00000)` TMR**，旧版硬编码 64 MiB 会触发 `SETUP_TMR -> 0xffff0006`）；
-   - 重启验证 `PhxBringup Build 75`、`phxboot` `done` 及 165 Hz 零拷贝桌面。
+   - 重启等待 90 秒保护窗后，验证 `PhxBringup Build 75`、`phxboot` `done` 及 165 Hz 零拷贝桌面。
 2. **阶段 2（VCN 4.0.2 全格式硬解/硬编）**：
    - 运行上游 `scripts/macos/install_vcn.sh` 部署 `vcn_4_0_2.bin`、`vcnup`、`PhxVADriver.bundle` / `AMDRadeonVADriver2.bundle` / `PhxAV1VideoDecoder.bundle` 及开机守护 `/Library/LaunchDaemons/local.vcnboot.plist`（全在 Data 卷可写路径，不破坏 SSV）；
    - 验证 `sysctl debug.phxvcn debug.phxmmvm debug.phx_hevc_boardid debug.phx_av1_cap` 均为 `1`。
@@ -91,19 +136,30 @@ sudo pmset -b displaysleep 5
 2. **`H_EC.BAT0._STA` → `XSTA`**：原方法在 `H_EC._REG` 就绪前直接读 `ECWR`，导致早期报错及 `BAT0._STA = 0`。
 3. **`H_EC.BAT0._BIF` → `XBIF`**：玄派固件把 `BPK1[4]`（Design Voltage）留成 `0xFFFFFFFF (Ones)`。`SMCBatteryManager` 仅在设计电压为 `0` 时补默认值，遇到 `0xFFFFFFFF` 时会禁用 `mWh -> mAh` 换算，导致 70 Wh 电池的 `69,993 mWh (0x11169)` 超过 16 位上限 `65535` 发生截断（`0x1169 = 4457`），满电 98% 被误显示成 **72%**！在 `SSDT-BATT.dsl` 中写入 `B1FV`（`11550 mV`）后，恢复精准的 **`6060 mAh (70 Wh)` / `100%`** 读数。
 
+> [!NOTE]
+> **已知小细节**：`SSDT-BATT.dsl` 第 103 行沿袭玄派原厂 DSDT 逻辑，将 `BPK1[2]`（Last Full Charge Capacity）赋为 `Local0 (B1DC)` 而非 `Local2 (B1FC)`；因此在电池长期老化后，`MaxCapacity` 会维持显示为设计容量 `6060 mAh`（源码与编译好的 `SSDT-BATT.aml` 保持 1:1 一致，暂未改动以防无 `iasl` 校验时引入偏差）。
+
 ---
 
-## 六、进阶优化与日常使用建议
+## 六、进阶优化、配置陷阱与日常使用建议
 
-1. **精简 `boot-args` 提升 165 Hz 帧时间稳定性**：
-   - 系统完全稳定后，建议从 `boot-args` 中移除 `phxdebug=1`（减少 `PhxTrace` 调试日志与同步开销，可改善 165 Hz 连续 Metal 渲染帧时间抖动）以及 `-v`（隐藏开机跑码）。
-   - **切勿删除**：`revpatch=cpuname,sbvmm`、`ipc_control_port_options=0`、`-amfipassbeta`、`amfi=0x80`、`amfi_get_out_of_my_way=0x1`、`-vi2c-force-polling`、`xhcinudge=1`、`shdaid=12`、`bt_pcie_srs=1`、`bt-transport-override=0`。
-2. **定制专属 USB 映射 (`UTBMap.kext`)**：
+1. **`boot-args` 与 `revpatch` 安全红线**：
+   - **务必使用 `revpatch=sbvmm`（切勿使用 `revpatch=cpuname`）**：上游明确指出 Tahoe 下开启 `revpatch=cpuname` 存在 `AppleSystemInfo` `SIGBUS` 崩溃风险，且本配置未设置 `revcpu`/`revcpuname`，切勿再手动加回 `cpuname`。
+   - **稳定后可按需移除**：`phxdebug=1`（减少 `PhxTrace` 调试日志与同步开销，可改善 165 Hz 连续 Metal 渲染帧时间抖动）以及 `-v`（隐藏开机跑码）。
+   - **切勿删除**：`revpatch=sbvmm`、`ipc_control_port_options=0`、`-amfipassbeta`、`amfi=0x80`、`amfi_get_out_of_my_way=0x1`、`-vi2c-force-polling`、`xhcinudge=1`、`shdaid=12`、`bt_pcie_srs=1`、`bt-transport-override=0`（以及启用睡眠后的 `-phxs0ix_no_rsmu`）。
+2. **`UEFI -> APFS -> EnableJumpstart = false` 切勿改回 `true`**：
+   - 本配置使用 Tahoe 兼容的对齐 APFS 驱动 `apfs_aligned.efi` 替代 OpenCore 内置 Jumpstart，若手痒把 `EnableJumpstart` 改回 `true` 会导致 APFS 驱动冲突无法识别系统卷。
+3. **`SSDT-CPUR.aml` 跨机型提醒**：
+   - 当前玄派实机稳定保留了 `SSDT-CPUR.aml`（历史沿用，后续待玄派实机单独验证是否可安全移除）；其他 7840H 笔记本如果原生 DSDT 已有完整处理器定义，请先在 `config.plist` 中禁用 `SSDT-CPUR.aml`。
+4. **AMFI 放宽后的 TCC 弹窗与浏览器选择**：
+   - `amfi=0x80` 与 `amfi_get_out_of_my_way=0x1` 并存是当前核显栈运行前提，但可能导致个别第三方 App 的 TCC（屏幕录制/辅助功能/麦克风）权限弹窗异常；
+   - Safari 的 `WebKit.GPU` 严格沙盒会被拒访问自定义 `PhxBringup` 服务，日常浏览与视频播放建议优先使用 **Chromium 系浏览器**（Chrome / Edge / Brave）。
+5. **定制专属 USB 映射 (`UTBMap.kext`)**：
    - 当前使用通用的 `UTBDefault.kext`，在 `pmset -g assertions` 中会看到内置设备被标为外部 USB 设备（包括 macOS 不可用的 FocalTech 指纹 `FT9201Fingerprint` @ `XHC0 PRT3`、蓝牙 `XHC0 PRT5`、摄像头 `XHC1 PRT1`）。建议在 Windows 下用 [USBToolBox](https://github.com/USBToolBox/tool) 生成 `UTBMap.kext`：将蓝牙与摄像头标为 `255 (Internal)`，并屏蔽 `FT9201Fingerprint`。
-3. **可选补充 `SSDT-ALIB.aml`**：
+6. **可选补充 `SSDT-ALIB.aml`**：
    - 如频繁热插拔 USB-C PD 扩展坞遇到 `\_SB.ALIB(0x0C)` 导致的短暂卡顿（上游 Bug B-01），可结合本机 DSDT 的 `ALIB` 方法特征补充 `SSDT-ALIB.aml`。
-4. **远程桌面（RustDesk 等）编码器选择**：
-   - 实测 VCN 4.0.2 下 **H.264 硬编控码正常**，但 **HEVC (`hevc_videotoolbox`) 硬编目前存在控码失效问题**（滚动页面时码率可飙升至数十至数百 Mbps，偶发 ~2.5 秒单帧卡顿）。
-   - 在 RustDesk 作为被控端时，建议在服务端关闭「硬件编解码」或在主控端手动切换为 **VP8 / VP9 / AV1 软件编码**（Ryzen 7 7840H 8C/16T 软编非常轻松）并将帧率设为 `60 FPS`，体验远比 VCN HEVC 流畅稳定。
-5. **Windows 习惯键位映射（可选）**：
-   - 默认 PS/2 键盘上 `Win = Command`、`Alt = Option`。如需改回真 Mac 手感可在系统设置中互换 `Option ↔ Command`；如需完全贴近 Windows 习惯（日常 `Ctrl+C/V`、终端保留 `Ctrl+C` 中断并用 `Ctrl+Shift+C/V` 粘贴、`Alt+Tab` 切窗口），推荐配合 **Karabiner-Elements** + **AltTab** 使用。
+7. **远程桌面（RustDesk 等）编码器选择**：
+   - 实测 VCN 4.0.2 下 **H.264 硬编控码正常**，但 **HEVC (`hevc_videotoolbox`) 硬编目前存在控码失效问题**（滚动页面时码率可飙升至数十至数百 Mbps，偶发 ~2.5–2.8 秒单帧阻塞）。
+   - 在 RustDesk 作为被控端时，建议关闭服务端「硬件编解码」（或在主控端切换为 **VP8 / VP9 / AV1 软件编码 @ 60 FPS**，7840H 8C/16T 软编极轻松），流畅度与延迟远优于 VCN HEVC。
+8. **Windows 习惯键位映射（可选）**：
+   - 默认 PS/2 键盘上 `Win = Command`、`Alt = Option`。如需贴近 Windows 习惯（日常 `Ctrl+C/V`、终端保留 `Ctrl+C` 中断并用 `Ctrl+Shift+C/V` 粘贴、`Alt+Tab` 切窗口），推荐配合 **Karabiner-Elements** + **AltTab** 使用（注：Karabiner 仅接管本机物理 HID 键盘，测试改键请在本机物理键盘操作，勿在远控窗口中误判失效）。

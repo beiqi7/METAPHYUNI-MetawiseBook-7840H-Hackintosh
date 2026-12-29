@@ -23,7 +23,12 @@ SOFTWARE.
 ---
 
 Note: The MIT License above applies only to the original OpenCore configuration,
-custom ACPI SSDT sources (`ACPI-Source/`), and documentation authored in this
-repository. Third-party binaries, kexts, patches, and drivers redistributed in
-`EFI/` remain governed by their respective upstream licenses; see
-`THIRD_PARTY_NOTICES.md` for full attributions and terms.
+custom ACPI SSDT sources (`ACPI-Source/`), original shallow-sleep daemon, patch,
+and installer/uninstaller scripts (`sleep-wake/xuanpai_waked.c`,
+`sleep-wake/local.xuanpai-waked.plist`, `sleep-wake/install_shallow_sleep.sh`,
+`sleep-wake/uninstall_shallow_sleep.sh`,
+`sleep-wake/patches/PhxS0ix-irq7-level-activelow.patch`), and documentation
+authored in this repository. Third-party binaries, kexts, patches, ACPI tables,
+and drivers redistributed in `EFI/` and `sleep-wake/EFI/` remain governed by
+their respective upstream licenses; see `THIRD_PARTY_NOTICES.md` for full
+attributions and terms.
