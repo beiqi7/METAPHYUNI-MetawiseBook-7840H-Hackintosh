@@ -18,6 +18,7 @@
 - **跳过 780M M2 拉起**：`sudo touch /Users/Shared/gpu/phxboot-off`
 - **紧急退出 `PhxNativeMetal`**：`sudo touch /Users/Shared/gpu/phx-native-off`
 - **关闭 DCN 硬件零拷贝（退回 SSE）**：运行期 `sudo sysctl -w debug.phxfb_zerocopy=0`；开机级 `sudo touch /Users/Shared/gpu/zerocopy-off`
+- **禁用 VCN 硬件编解码**：`sudo touch /Library/GPUBundles/phxva-off && sudo killall VTDecoderXPCService VTEncoderXPCService`
 
 ---
 
@@ -120,7 +121,7 @@ sudo pmset -b displaysleep 5
 2. **阶段 2（VCN 4.0.2 全格式硬解/硬编）**：
    - 运行上游 `scripts/macos/install_vcn.sh` 部署 `vcn_4_0_2.bin`、`vcnup`、`PhxVADriver.bundle` / `AMDRadeonVADriver2.bundle` / `PhxAV1VideoDecoder.bundle` 及开机守护 `/Library/LaunchDaemons/local.vcnboot.plist`（全在 Data 卷可写路径，不破坏 SSV）；
    - 验证 `sysctl debug.phxvcn debug.phxmmvm debug.phx_hevc_boardid debug.phx_av1_cap` 均为 `1`；
-   - 如使用 RustDesk 等开机自启视频编码服务，建议在 `vcnboot.sh` 激活 `debug.phxvcn=1` 并重启 `VT*XPCService` 之后，检测并清除在 VCN 就绪前生成的空 `"ram_encode": []` 缓存文件（`RustDesk_hwcodec.toml`），防止其开机竞态永久回退 CPU 软编。
+   - 如使用 RustDesk 等开机自启视频编码服务，建议在 `vcnboot.sh` 激活 `debug.phxvcn=1`、重启 `VT*XPCService` 并清除 `/var/db/vcnboot.pending` 之后，终止已在途的 `RustDesk --check-hwcodec-config` 探测进程并在约 20–24 秒内观察清理延迟写入的空 `"ram_encode": []` 缓存文件（`RustDesk_hwcodec.toml`），防止其开机竞态永久回退 CPU 软编。
 3. **阶段 3（切换去 Vulkan 纯原生 `PhxNativeMetal`）**：
    - 使用上游 `switch_metal_driver.sh` 切换到 `PhxNativeMetal`（上游 `v79` `4BF6DDCC` 或叠加 BO 压力回收 DCC/ENOSPC/WindowServer reaper 背压修复的自编补丁版 `97C2BF52`，含 HDRImageConverter / VFX 修复、浏览器全局 `'av01'` AV1 硬解注册，零 Vulkan/RADV/LLVM 依赖，`WindowServer` 内存占用可从 ~1.0 GB 降至 ~407–418 MB），并务必加 `--upgrade-ws` 后重启一次生效。
    - **随时无损回滚**：
@@ -162,6 +163,6 @@ sudo pmset -b displaysleep 5
    - 如频繁热插拔 USB-C PD 扩展坞遇到 `\_SB.ALIB(0x0C)` 导致的短暂卡顿（上游 Bug B-01），可结合本机 DSDT 的 `ALIB` 方法特征补充 `SSDT-ALIB.aml`。
 7. **远程桌面（RustDesk 等）硬编启用与开机竞态避坑**：
    - 升级至 VCN 4.0.2 Zero-Copy v2.1 后，实测 2560×1440 下 H.264 与 **HEVC (`hevc_videotoolbox`)** 稳态控码均正常（零阻塞、`180/180` 帧硬解零错）；原版 `phx_vcn_hevc_enc.h` 在第 0 帧盲编 IDR 时可能飙出 `405 KB–1.30 MB` 瞬时尖峰（自编补丁版 `5E8129C6` 已加入首帧自适应上限 + 2 帧平滑过渡、`TRAIL_N` 非参考帧 DPB 保护与 `STUDIO/FULL` 色域修正，将 `2560×1440` 首帧压至 `346–482 KB`，`4M +lim` 码率收敛至 `3.40–3.41 Mbps`）。
-   - **开机回退 CPU 排错**：RustDesk 随用户会话启动时，往往比 `local.vcnboot` 完成 `debug.phxvcn=1` 早约 2 秒，导致 `check-hwcodec-config` 失败并在 `~/Library/Preferences/com.carriez.RustDesk/RustDesk_hwcodec.toml` 中永久写入 `"ram_encode": []` 与 `AV_HWDEVICE_TYPE_NONE`。确认 `sysctl -n debug.phxvcn` 为 `1` 后，删除该缓存并执行 `launchctl kickstart -k gui/$(id -u)/com.carriez.RustDesk_server` 即可自动探测写入 `hevc_videotoolbox`（H.265 硬编 priority 0）及 H.264/HEVC VideoToolbox 硬解（priority 0）；在 `vcnboot.sh` 尾部加上自动检测清理逻辑即可一劳永逸避免重启复发。
+   - **开机回退 CPU 排错**：RustDesk 随用户会话启动时，往往比 `local.vcnboot` 完成 `debug.phxvcn=1` 早约 1–2 秒，导致 `check-hwcodec-config` 失败（或在 `killall VT*XPCService` 后挂起约 10 秒，于 `vcnboot.sh` 退出后延迟落盘）并在 `~/Library/Preferences/com.carriez.RustDesk/RustDesk_hwcodec.toml` 中永久写入 `"ram_encode": []` 与 `AV_HWDEVICE_TYPE_NONE`。确认 `sysctl -n debug.phxvcn` 为 `1` 后，删除该缓存并执行 `launchctl kickstart -k gui/$(id -u)/com.carriez.RustDesk_server` 即可自动探测写入 `hevc_videotoolbox`（H.265 硬编 priority 0）及 H.264/HEVC VideoToolbox 硬解（priority 0）；在 `vcnboot.sh` 清完 `vcnboot.pending` 后加上“终止在途探测 + 20–24 秒延迟覆写观察并重启 `RustDesk_server`”逻辑即可一劳永逸避免重启复发。
 8. **Windows 习惯键位映射（可选）**：
    - 默认 PS/2 键盘上 `Win = Command`、`Alt = Option`。如需贴近 Windows 习惯（日常 `Ctrl+C/V`、终端保留 `Ctrl+C` 中断并用 `Ctrl+Shift+C/V` 粘贴、`Alt+Tab` 切窗口），推荐配合 **Karabiner-Elements** + **AltTab** 使用（注：Karabiner 仅接管本机物理 HID 键盘，测试改键请在本机物理键盘操作，勿在远控窗口中误判失效）。
