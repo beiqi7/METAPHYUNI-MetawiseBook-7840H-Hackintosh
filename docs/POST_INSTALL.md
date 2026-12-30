@@ -17,6 +17,7 @@
 - **运行期暂停睡眠守护**：`sudo touch /Users/Shared/gpu/xuanpai-wake/off && sudo pmset -a disablesleep 1 sleep 0`（注意：仅 `touch off` 不会把 `disablesleep` 改回 `1`）
 - **跳过 780M M2 拉起**：`sudo touch /Users/Shared/gpu/phxboot-off`
 - **紧急退出 `PhxNativeMetal`**：`sudo touch /Users/Shared/gpu/phx-native-off`
+- **关闭 DCN 硬件零拷贝（退回 SSE）**：运行期 `sudo sysctl -w debug.phxfb_zerocopy=0`；开机级 `sudo touch /Users/Shared/gpu/zerocopy-off`
 
 ---
 
@@ -115,7 +116,7 @@ sudo pmset -b displaysleep 5
 1. **阶段 1（GPU 底座 + 零拷贝显示）**：
    - 从 [`lhdswl/mechrevo-wujie14-macos-tahoe`](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe) 获取修复了 Issue #3/#4/#5 的新版 `PhxAccel.kext`（`6B127622`，含 DCN 真零拷贝原子锁存、165 Hz / 60 Hz 切换、亮度滑块修复、硬件 Gamma v2、浅睡眠防冻结自愈、IOGVA 能力声明）安装到 `/Library/Extensions/` 并重建 Auxiliary Kernel Cache；
    - 部署 `/Users/Shared/gpu/` 运行时（含 `bringup5` 74 MiB 动态 TMR、`phxboot.sh`、`phxctl`、`mesboot` 与 `linux-firmware` 固件，注意本机 PSP 固件 `SOS 0x002d1664` 的 `LOAD_TOC` 明确要求 **`74 MiB (0x04a00000)` TMR**，旧版硬编码 64 MiB 会触发 `SETUP_TMR -> 0xffff0006`）；
-   - 重启等待 90 秒保护窗后，验证 `PhxBringup Build 85`、`PhxAccel 6B127622`、`phxboot` `done` 及 165 Hz 桌面（随后可在线热测 `sudo sysctl -w debug.phxfb_zerocopy=1`，确认 `debug.phxfb_zc_faults == 0` 且熄屏/唤醒无白屏）。
+   - 重启等待 90 秒保护窗后，验证 `PhxBringup Build 85`、`PhxAccel 6B127622`、`phxboot` `done` 及 165 Hz 桌面；随后可在线热测 `sudo sysctl -w debug.phxfb_zerocopy=1`，在实机确认 `debug.phxfb_zc_faults == 0` 且熄屏/合盖浅睡恢复正常后，可于 `/Users/Shared/gpu/phxboot.sh` 90 秒看门狗通过并清除 `/var/db/phxboot.pending` 之后追加开机自动开启（建议以 `[ ! -e "$G/zerocopy-off" ]` 为门控，避免照搬无界 14 的 `phxcppcd.sh`）。
 2. **阶段 2（VCN 4.0.2 全格式硬解/硬编）**：
    - 运行上游 `scripts/macos/install_vcn.sh` 部署 `vcn_4_0_2.bin`、`vcnup`、`PhxVADriver.bundle` / `AMDRadeonVADriver2.bundle` / `PhxAV1VideoDecoder.bundle` 及开机守护 `/Library/LaunchDaemons/local.vcnboot.plist`（全在 Data 卷可写路径，不破坏 SSV）；
    - 验证 `sysctl debug.phxvcn debug.phxmmvm debug.phx_hevc_boardid debug.phx_av1_cap` 均为 `1`。

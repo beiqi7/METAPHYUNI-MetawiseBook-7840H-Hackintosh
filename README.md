@@ -39,7 +39,7 @@
 
 ---
 
-## 四件逃生开关速查
+## 应急逃生开关速查
 
 | 逃生开关 | 生效层级 | 作用与注意事项 |
 | --- | --- | --- |
@@ -47,6 +47,7 @@
 | `sudo touch /Users/Shared/gpu/xuanpai-wake/off` | 守护运行期 | 让 `xuanpai_waked` 保持静默；**注意**：不会自动把 `disablesleep` 改回 `1`，需配合 `sudo pmset -a disablesleep 1 sleep 0` 或直接运行 [`sleep-wake/uninstall_shallow_sleep.sh`](sleep-wake/uninstall_shallow_sleep.sh) |
 | `sudo touch /Users/Shared/gpu/phxboot-off` | GPU 开机级 | 跳过 `phxboot.sh` 拉起 780M M2 加速，退回基础帧缓冲救机 |
 | `sudo touch /Users/Shared/gpu/phx-native-off` | 图形栈级 | 紧急退出 `PhxNativeMetal` 纯原生 Metal 驱动，切回安全回退路径 |
+| `sudo touch /Users/Shared/gpu/zerocopy-off` | 显示扫描级 | 开机期跳过 `debug.phxfb_zerocopy=1` 硬件零拷贝，保持 SSE 扫描输出（配合 [`POST_INSTALL.md`](docs/POST_INSTALL.md) 阶段 1 的 `phxboot.sh` 开机钩子生效；运行期可即时执行 `sudo sysctl -w debug.phxfb_zerocopy=0`） |
 
 ---
 
@@ -75,7 +76,7 @@
 ## 完整系统侧加速后的实测表现（参考）
 
 > [!IMPORTANT]
-> **仅复制本仓库的 EFI 不能自动获得 780M Metal 3 加速与 VCN 硬解。** 下表长测基准采自 **Build 75 `PhxBringup.kext` + `PhxAccel` + `PhxNativeMetal`（`v43` `CE57DAAF`）+ VCN 4.0.2** 连续稳跑 5 小时以上实测；本仓库 EFI 现已进一步冷启验收升级至 **`PhxBringup` Build 85（`C23E3623`）**，实机配合 `PhxAccel`（`6B127622`，含上游 Issue #3/#4/#5 修复与硬件 Gamma v2）+ `PhxNativeMetal`（`v79` `4BF6DDCC`，`WindowServer` 冷启内存降至 **`~407 MB`**）+ VCN Zero-Copy v2.1 + DCN 3.1.4 硬件零拷贝（`zc_faults=0`）全绿通过。完整部署方法见 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md)。
+> **仅复制本仓库的 EFI 不能自动获得 780M Metal 3 加速与 VCN 硬解。** 下表长测基准采自 **Build 75 `PhxBringup.kext` + `PhxAccel` + `PhxNativeMetal`（`v43` `CE57DAAF`）+ VCN 4.0.2** 连续稳跑 5 小时以上实测；本仓库 EFI 现已进一步冷启验收升级至 **`PhxBringup` Build 85（`C23E3623`）**，实机配合 `PhxAccel`（`6B127622`，含上游 Issue #3/#4/#5 修复与硬件 Gamma v2）+ `PhxNativeMetal`（`v79` `4BF6DDCC`，`WindowServer` 冷启内存降至 **`~407 MB`**）+ VCN Zero-Copy v2.1 + DCN 3.1.4 硬件零拷贝（单次翻页 `8 µs`，已于插电态实测通过自动熄屏及合盖/电源键浅层休眠恢复，`zc_faults=0`）全绿通过。完整部署方法见 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md)。
 
 | 测试项目 | 实测结果 | 备注 |
 | --- | --- | --- |

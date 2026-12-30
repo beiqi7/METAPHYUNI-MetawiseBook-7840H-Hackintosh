@@ -78,10 +78,10 @@ get_diskutil_field() {
     local dev="$1"
     local field="$2"
     diskutil info "$dev" 2>/dev/null | awk -v pat="^[[:space:]]*${field}:" '
-        $0 ~ pat {
+        !found && $0 ~ pat {
             sub(/^[^:]*:[[:space:]]*/, "", $0)
             print $0
-            exit
+            found = 1
         }
     '
 }
