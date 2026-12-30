@@ -32,7 +32,7 @@ sleep-wake/
 │       └── PhxS0ix.kext/                      # 基于 mechrevo-wujie14-macos-tahoe v43 PhxS0ix v21.5.0 + 下方极性补丁编译
 ├── patches/
 │   └── PhxS0ix-irq7-level-activelow.patch     # 1 处极性补丁（-2/+5 行 unified diff，gGpioWake & 8 睡眠期 IRQ 7 极性修正）
-├── xuanpai_waked.c                            # 玄派浅层睡眠守护源码（MIT，安装脚本自动用 clang 编译）
+├── xuanpai_waked.c                            # 玄派浅层睡眠守护源码（MITNC-1.1，安装脚本自动用 clang 编译）
 ├── local.xuanpai-waked.plist                  # root LaunchDaemon 配置
 ├── install_shallow_sleep.sh                   # 防呆安装脚本（动态探测 ESP、--dry-run、版本/金丝雀/GPU 校验、备份）
 └── uninstall_shallow_sleep.sh                 # 一键无损卸载与回滚脚本（立即恢复 disablesleep 1）

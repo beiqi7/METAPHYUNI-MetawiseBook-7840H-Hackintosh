@@ -4,7 +4,7 @@
 ![macOS](https://img.shields.io/badge/macOS-Tahoe%2026.7.5%20(25G450)-brightgreen)
 ![CPU](https://img.shields.io/badge/CPU-Ryzen%207%207840H-orange)
 ![GPU](https://img.shields.io/badge/GPU-Radeon%20780M%20Build%2085-red)
-![License](https://img.shields.io/badge/License-MIT%20(Config%20%26%20Scripts)-lightgrey)
+[![License: MITNC-1.1](https://img.shields.io/badge/License-MITNC--1.1%20(Config%20%26%20Scripts)-red.svg)](LICENSE)
 
 **玄派玄智星墨影（METAPHYUNI MetawiseBook）** 笔记本（AMD Ryzen 7 7840H / Radeon 780M）的 OpenCore 黑苹果引导配置与玄派专属浅层睡眠模块，实测稳定运行 **macOS Tahoe 26.7.5 (`25G450` / Darwin `25.6.0`)**。
 
@@ -125,14 +125,14 @@
 │   ├── ACPI-Source/      # SSDT-DEEPIDLE.dsl 反编译源码
 │   ├── EFI/              # 预编译 SSDT-DEEPIDLE.aml 与带 IRQ7 补丁的 PhxS0ix.kext (UUID 17E50D17)
 │   ├── patches/          # PhxS0ix-irq7-level-activelow.patch (1 处极性补丁，-2/+5 行 unified diff)
-│   ├── xuanpai_waked.c   # 玄派浅层睡眠守护源码（MIT）
+│   ├── xuanpai_waked.c   # 玄派浅层睡眠守护源码（MITNC-1.1）
 │   ├── local.xuanpai-waked.plist
 │   ├── install_shallow_sleep.sh    # 防呆安装脚本（动态探测 ESP + --dry-run + Min/MaxKernel 护栏）
 │   ├── uninstall_shallow_sleep.sh  # 一键无损卸载与回滚脚本（立即恢复 disablesleep 1）
 │   └── README.md         # 睡眠模块完整说明与未验证边界
 ├── docs/
 │   └── POST_INSTALL.md   # 玄派专属安装后配置、UMA 4GB、免U盘启动、780M/VCN 与安全避坑指南
-├── LICENSE               # MIT（仅针对本仓库自编配置/SSDT源码/睡眠脚本与守护/文档）
+├── LICENSE               # MITNC-1.1（仅针对本仓库自编配置/SSDT源码/睡眠脚本与守护/文档）
 └── THIRD_PARTY_NOTICES.md # 第三方驱动、睡眠模块与系统侧组件许可证声明
 ```
 
@@ -193,7 +193,7 @@
 
 ## 致谢与许可证
 
-详见 [`LICENSE`](LICENSE) 与 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。核心致谢项目：
+本仓库原创配置、自编 SSDT 源码、睡眠守护/脚本与文档采用 **[`MIT + No Capture License (MITNC-1.1)`](LICENSE)**（`LicenseRef-MITNC-1.1`，源自 [the-shop/mitnc](https://github.com/the-shop/mitnc)）；`EFI/` 与 `sleep-wake/EFI/` 中的第三方组件及面向 `PhxS0ix.cpp` 的上游兼容补丁继续遵循各自原有上游许可证，详见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。核心致谢项目：
 
 - [Acidanthera / OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) 及 Lilu、VirtualSMC、RestrictEvents、NVMeFix、BrightnessKeys、ECEnabler、VoodooPS2、VoodooInput
 - [AMD OSX / AMD_Vanilla](https://github.com/AMD-OSX/AMD_Vanilla) — AMD Ryzen 内核补丁 & XLNC (`AppleMCEReporterDisabler`)

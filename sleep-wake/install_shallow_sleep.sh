@@ -5,7 +5,8 @@
 #
 # Verified ONLY on: macOS Tahoe 26.7.5 (Build 25G450, XNU 25.6.0)
 # Compatible with macOS built-in /bin/bash (3.2).
-# License: MIT (see repository LICENSE)
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 
 set -euo pipefail
 

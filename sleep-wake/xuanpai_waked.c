@@ -3,7 +3,8 @@
  * (Xuanpai Xuanzhixing, Ryzen 7 7840H / Radeon 780M)
  *
  * Shallow Deep Idle + CC6 sleep/wake with GPIO 0 Power Button Full-Wake promotion.
- * License: MIT (see repository LICENSE)
+ * SPDX-License-Identifier: LicenseRef-MITNC-1.1
+ * Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
  *
  * Responsibilities:
  *   1. After /var/db/phxboot.pending clears, debug.phxs0ix_ready == 1,

@@ -8,7 +8,8 @@
 # the OpenCore ESP (with timestamped backup, invariant checks, and plutil -lint).
 #
 # Compatible with macOS built-in /bin/bash (3.2).
-# License: MIT (see repository LICENSE)
+# SPDX-License-Identifier: LicenseRef-MITNC-1.1
+# Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
 
 set -euo pipefail
 

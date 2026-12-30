@@ -1,6 +1,6 @@
 # Third-Party Notices & Attributions
 
-本仓库仅对自编的 OpenCore 配置文件、自定义 ACPI SSDT 源码（`ACPI-Source/`）、原创的浅层睡眠守护与安装/卸载脚本（`sleep-wake/xuanpai_waked.c`、`sleep-wake/local.xuanpai-waked.plist`、`sleep-wake/install_shallow_sleep.sh`、`sleep-wake/uninstall_shallow_sleep.sh`、`sleep-wake/patches/PhxS0ix-irq7-level-activelow.patch`）以及文档采用 **MIT** 许可。仓库 `EFI/` 与 `sleep-wake/EFI/` 中包含的第三方引导程序、内核扩展、ACPI 表与固件驱动均归各自上游作者所有，并遵循其原始许可证。
+本仓库仅对自编的 OpenCore 配置文件、自定义 ACPI SSDT 源码（`ACPI-Source/`）、原创的浅层睡眠守护与安装/卸载脚本（`sleep-wake/xuanpai_waked.c`、`sleep-wake/local.xuanpai-waked.plist`、`sleep-wake/install_shallow_sleep.sh`、`sleep-wake/uninstall_shallow_sleep.sh`）以及文档采用 **[MIT + No Capture License (`MITNC-1.1`)](LICENSE)**（`SPDX-License-Identifier: LicenseRef-MITNC-1.1`，来源 [the-shop/mitnc](https://github.com/the-shop/mitnc)）。按 `MITNC-1.1` 混合项目规范，面向 `PhxS0ix.cpp` 的上游适配补丁 `sleep-wake/patches/PhxS0ix-irq7-level-activelow.patch` 保留与上游一致的 **MIT 或 GPL-2.0-only** 许可；仓库 `EFI/` 与 `sleep-wake/EFI/` 中包含的第三方引导程序、内核扩展、ACPI 表与固件驱动均归各自上游作者所有，并遵循其原始许可证。
 
 ## 1. 基础仓库 `EFI/` 内包含的第三方组件
 
@@ -30,7 +30,7 @@
 | --- | --- | --- |
 | `sleep-wake/EFI/Kexts/PhxS0ix.kext` (`v21.5.0`, LC_UUID `17E50D17-4DF4-3C8B-8CCB-A61712210F50`) | 上游 [lhdswl/mechrevo-wujie14-macos-tahoe](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe)（`v43` `scripts/macmini/phxs0ix/PhxS0ix.cpp` `v21.5.0`）+ 本仓库 1 处 IOAPIC IRQ 7 极性补丁（`-2/+5` 行，见 [`sleep-wake/patches/PhxS0ix-irq7-level-activelow.patch`](sleep-wake/patches/PhxS0ix-irq7-level-activelow.patch)） | **MIT 或 GPL-2.0-only** |
 | `sleep-wake/EFI/ACPI/SSDT-DEEPIDLE.aml` 与 `sleep-wake/ACPI-Source/SSDT-DEEPIDLE.dsl` | 上游 [lhdswl/mechrevo-wujie14-macos-tahoe](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe)（含本仓库核验反编译 `.dsl` 源码） | **MIT 或 GPL-2.0-only** |
-| `sleep-wake/xuanpai_waked.c`, `local.xuanpai-waked.plist`, `install_shallow_sleep.sh`, `uninstall_shallow_sleep.sh`, `sleep-wake/README.md` | 本仓库原创（Serenite / beiqi7） | **MIT** |
+| `sleep-wake/xuanpai_waked.c`, `local.xuanpai-waked.plist`, `install_shallow_sleep.sh`, `uninstall_shallow_sleep.sh`, `sleep-wake/README.md` | 本仓库原创（Serenite / beiqi7） | **`MITNC-1.1`**（`LicenseRef-MITNC-1.1`） |
 
 ## 3. 文档提及的系统侧组件特别声明（未包含在本仓库 `EFI/` 或 `sleep-wake/` 中）
 

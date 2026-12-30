@@ -1,4 +1,7 @@
 /*
+ * SPDX-License-Identifier: LicenseRef-MITNC-1.1
+ * Rights-Reserved: TDM reserved under EU 2019/790 Art. 4(3), subject to LICENSE
+ *
  * Xuanpai Xuanzhixing (Ryzen 7 7840H / H_EC):
  * 1) ADP1._PSR -> XPSR: skip AMD ALIB/AFN4/E000 on Darwin (fixes ExternalConnected=No
  *    and eliminates 10 ACPI Errors every 60 s).
