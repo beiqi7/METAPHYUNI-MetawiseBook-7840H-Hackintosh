@@ -19,7 +19,7 @@
  *      ensure NVAccel display scanout is unlocked via debug.nvaccelfb=9
  *      (NVAccel::resumeDisplay).
  *
- * Kill switch: touch /Users/Shared/gpu/xuanpai-wake/off
+ * Kill switch: sudo touch /Users/Shared/gpu/xuanpai-wake/off
  *              (Note: touching 'off' keeps this daemon passive; to re-lock
  *               macOS sleep immediately, also run:
  *               sudo pmset -a disablesleep 1 sleep 0)

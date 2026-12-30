@@ -19,7 +19,7 @@
 #   on wake (line 742), avoiding any concurrent IOAPIC IOREGSEL/IOWIN access
 #   with AppleAPICInterruptController during normal execution.
 #
-# Apply inside upstream wujie14-study repository root:
+# Apply inside upstream mechrevo-wujie14-macos-tahoe repository root:
 #   patch -p1 < PhxS0ix-irq7-level-activelow.patch
 
 --- a/scripts/macmini/phxs0ix/PhxS0ix.cpp

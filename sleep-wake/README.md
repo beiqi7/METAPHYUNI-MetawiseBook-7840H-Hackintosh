@@ -3,7 +3,7 @@
 > [!CAUTION]
 > **版本与前提硬边界（请务必先读完再动手）**：
 > 1. **仅限 `macOS Tahoe 26.7.5 (25G450) / XNU 25.6.0`**：本目录附带的预编译 `PhxS0ix.kext` 硬编码了私有 XNU `PM_DISPATCH_VERSION = 102` 及 `x86_lcpu_t` 偏移（`0x44 / 0x4C / 0x58 / 0x5C`）。跨小版本（如 `26.7.6` / `26.8` / `27.x`）加载极易引发开机即 **Kernel Panic**。安装脚本默认强制校验系统版本，并写入 `MinKernel = 25.6.0` / `MaxKernel = 25.6.99` 双重护栏。
-> 2. **必须先完整跑通 780M 加速栈**：`xuanpai_waked` 依赖 `PhxBringup.kext` Build 75（`debug.phx_deep_idle_resume`）与系统侧 `PhxAccel.kext`（`debug.nvaccel_iop_ok`、`debug.nvaccelfb=9`、`debug.phxfb_bl_dark`）。**未部署 `PhxAccel` 前切勿安装本模块**。
+> 2. **必须先完整跑通 780M 加速栈**：`xuanpai_waked` 依赖 `PhxBringup.kext` Build 75+（本仓库基础 EFI 已内置 Build 85，提供 `debug.phx_deep_idle_resume`）与系统侧 `PhxAccel.kext`（`debug.nvaccel_iop_ok`、`debug.nvaccelfb=9`、`debug.phxfb_bl_dark`）。**未部署 `PhxAccel` 前切勿安装本模块**。
 > 3. **必备应急准备**：动手前请务必准备一张**可正常进桌面的独立 OpenCore 救砖 U 盘**，且操作/重启/测睡前必须确认开机 90 秒金丝雀锁 **`/var/db/phxboot.pending` 已消失**。
 > 4. **严禁套用无界 14 的 `2880×1800@120Hz` `edp-on.sh` 及全套 S0i3/EC 脚本**：玄派为 **`2560×1440@165Hz`** 内屏 + **`H_EC (GPE 0x05)`**，照搬会导致睡醒黑屏/花屏或误写 EC。
 
@@ -29,9 +29,9 @@ sleep-wake/
 │   ├── ACPI/
 │   │   └── SSDT-DEEPIDLE.aml                  # 仅 Darwin 返回 \_SB.LPS0=1 / \_GPE.LXEN=1（161 B）
 │   └── Kexts/
-│       └── PhxS0ix.kext/                      # 基于 wujie14-study v43 PhxS0ix v21.5.0 + 下方 2 行补丁编译
+│       └── PhxS0ix.kext/                      # 基于 mechrevo-wujie14-macos-tahoe v43 PhxS0ix v21.5.0 + 下方极性补丁编译
 ├── patches/
-│   └── PhxS0ix-irq7-level-activelow.patch     # 精确 2 行 unified diff（gGpioWake & 8 睡眠期 IRQ 7 极性修正）
+│   └── PhxS0ix-irq7-level-activelow.patch     # 1 处极性补丁（-2/+5 行 unified diff，gGpioWake & 8 睡眠期 IRQ 7 极性修正）
 ├── xuanpai_waked.c                            # 玄派浅层睡眠守护源码（MIT，安装脚本自动用 clang 编译）
 ├── local.xuanpai-waked.plist                  # root LaunchDaemon 配置
 ├── install_shallow_sleep.sh                   # 防呆安装脚本（动态探测 ESP、--dry-run、版本/金丝雀/GPU 校验、备份）
@@ -47,7 +47,7 @@ sleep-wake/
 
 ---
 
-## 三、玄派专属适配原理（为什么需要 2 行 IRQ 7 补丁 + `xuanpai_waked`）
+## 三、玄派专属适配原理（为什么需要 IRQ 7 极性补丁 + `xuanpai_waked`）
 
 玄派玄智星与无界 14 存在 **5 处关键硬件差异**：
 1. **EFI 分区号不固定**：绝不写死盘符（安装/卸载脚本全部通过 `diskutil` 动态探测含 `EFI/OC/config.plist` 的 ESP 并要求用户确认）。
@@ -73,6 +73,7 @@ sleep-wake/
 2. **连续数十轮合盖 / 电源键交替长测**：尚未完成 10–20 次以上连续压力循环测试。
 3. **`< 1 W` 真硬件 S0i3（`oshint=1`、`dcn_s0i3=1`）**：当前为 CPU CC6 浅层休眠（`s0i3=0(0us)`），尚未移植真硬件 S0i3；如需未来攻关，必须先针对玄派 `2560×1440@165Hz` 内屏采集专属 eDP 链路恢复时序，**切勿使用无界 14 `2880×1800` `edp-on.sh`**。
 4. **跨小版本 macOS 升级（`26.7.6+`）**：未经 XNU ABI 核验前禁止启用。
+5. **DCN 3.1.4 硬件零拷贝（`debug.phxfb_zerocopy=1`）跨浅层休眠恢复**：桌面稳态下已实测零故障（`zc_faults=0`），但开启硬件零拷贝后跨浅层 Deep Idle 睡眠/唤醒的长测仍待实机验证；如遇异常可立即执行 `sudo sysctl -w debug.phxfb_zerocopy=0` 无损退回。
 
 ---
 
@@ -103,7 +104,7 @@ sudo ./install_shallow_sleep.sh
 ```
 
 安装脚本会自动完成以下全部防呆护栏：
-- 校验 macOS `26.7.5` / XNU `25.6.0`、校验 `/var/db/phxboot.pending` 不存在、校验 `PhxBringup` Build 75 + `PhxAccel` 就绪；
+- 校验 macOS `26.7.5` / XNU `25.6.0`、校验 `/var/db/phxboot.pending` 不存在、校验 `PhxBringup` Build 75+ + `PhxAccel` 就绪；
 - 优先编译 `xuanpai_waked.c`（编译失败前绝不动 ESP）；
 - 给目标 ESP 的 `config.plist` 创建带时间戳的备份（`config.plist.bak.<timestamp>`）；
 - 写入 `SSDT-DEEPIDLE.aml`、`PhxS0ix.kext`（强制加 **`MinKernel=25.6.0` / `MaxKernel=25.6.99`**）与 **`-phxs0ix_no_rsmu`**，并在写入前后两次执行 `plutil -lint`（失败自动回滚）；
@@ -130,7 +131,7 @@ sudo ./install_shallow_sleep.sh
 | 场景 | 操作方式 | 说明 |
 | --- | --- | --- |
 | **开机级禁用 `PhxS0ix`** | 在 OpenCore `boot-args` 加入 **`-phxs0ixoff`**（或用救砖 U 盘启动） | `PhxS0ix.kext` 直接跳过 `pmKextRegister` 回调注册 |
-| **运行期临时暂停** | `touch /Users/Shared/gpu/xuanpai-wake/off && sudo pmset -a disablesleep 1 sleep 0` | **重要**：仅 `touch off` 只会让守护进程停止武装，**不会**自动把 `disablesleep` 改回 `1`，务必一并执行 `pmset` 重新锁死睡眠 |
+| **运行期临时暂停** | `sudo touch /Users/Shared/gpu/xuanpai-wake/off && sudo pmset -a disablesleep 1 sleep 0` | **重要**：仅 `touch off` 只会让守护进程停止武装，**不会**自动把 `disablesleep` 改回 `1`，务必一并执行 `pmset` 重新锁死睡眠 |
 | **完整无损卸载回滚** | `sudo ./uninstall_shallow_sleep.sh`（支持 `--dry-run` / `--esp /dev/diskXsY`） | 停止并删除守护、移除 `/Users/Shared/gpu/xuanpai-wake`、**立即恢复 `pmset -a disablesleep 1 sleep 0`**、备份并用 `plutil -lint` 校验后干净移除 ESP 中的 `PhxS0ix.kext`、`SSDT-DEEPIDLE.aml` 与 `-phxs0ix_no_rsmu` |
 
 ---

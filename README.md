@@ -3,7 +3,7 @@
 ![OpenCore](https://img.shields.io/badge/OpenCore-1.0.8%20RELEASE-blue)
 ![macOS](https://img.shields.io/badge/macOS-Tahoe%2026.7.5%20(25G450)-brightgreen)
 ![CPU](https://img.shields.io/badge/CPU-Ryzen%207%207840H-orange)
-![GPU](https://img.shields.io/badge/GPU-Radeon%20780M%20Build%2075-red)
+![GPU](https://img.shields.io/badge/GPU-Radeon%20780M%20Build%2085-red)
 ![License](https://img.shields.io/badge/License-MIT%20(Config%20%26%20Scripts)-lightgrey)
 
 **玄派玄智星墨影（METAPHYUNI MetawiseBook）** 笔记本（AMD Ryzen 7 7840H / Radeon 780M）的 OpenCore 黑苹果引导配置与玄派专属浅层睡眠模块，实测稳定运行 **macOS Tahoe 26.7.5 (`25G450` / Darwin `25.6.0`)**。
@@ -44,9 +44,9 @@
 | 逃生开关 | 生效层级 | 作用与注意事项 |
 | --- | --- | --- |
 | `boot-args` 加入 **`-phxs0ixoff`** | 内核开机级 | 跳过 `PhxS0ix.kext` 的 `pmKextRegister` 注册（睡醒异常或升级应急） |
-| `touch /Users/Shared/gpu/xuanpai-wake/off` | 守护运行期 | 让 `xuanpai_waked` 保持静默；**注意**：不会自动把 `disablesleep` 改回 `1`，需配合 `sudo pmset -a disablesleep 1 sleep 0` 或直接运行 [`sleep-wake/uninstall_shallow_sleep.sh`](sleep-wake/uninstall_shallow_sleep.sh) |
-| `touch /Users/Shared/gpu/phxboot-off` | GPU 开机级 | 跳过 `phxboot.sh` 拉起 780M M2 加速，退回基础帧缓冲救机 |
-| `touch /Users/Shared/gpu/phx-native-off` | 图形栈级 | 紧急退出 `PhxNativeMetal` 纯原生 Metal 驱动，切回安全回退路径 |
+| `sudo touch /Users/Shared/gpu/xuanpai-wake/off` | 守护运行期 | 让 `xuanpai_waked` 保持静默；**注意**：不会自动把 `disablesleep` 改回 `1`，需配合 `sudo pmset -a disablesleep 1 sleep 0` 或直接运行 [`sleep-wake/uninstall_shallow_sleep.sh`](sleep-wake/uninstall_shallow_sleep.sh) |
+| `sudo touch /Users/Shared/gpu/phxboot-off` | GPU 开机级 | 跳过 `phxboot.sh` 拉起 780M M2 加速，退回基础帧缓冲救机 |
+| `sudo touch /Users/Shared/gpu/phx-native-off` | 图形栈级 | 紧急退出 `PhxNativeMetal` 纯原生 Metal 驱动，切回安全回退路径 |
 
 ---
 
@@ -84,7 +84,7 @@
 | OpenGL 3.2 Core (33 光照网格, 4×MSAA) | **`152.2 FPS`**（无录屏）/ **`101.0 FPS`**（边录屏） | 底层运行在 `PhxNativeMetal` |
 | 720p PBR 3D 渲染 + H.264 编码 | **`107.4 FPS`**（较旧版 RADV+软编 `54.5 FPS` 提速 **+97%**） | `PhxNativeMetal` + VCN 4.0.2 硬编 |
 | VCN 4.0.2 硬件编解码 (`phx_av1 selftest`) | 1080p 8-bit: **456.3 / 262.4 fps**<br>4K 8-bit: **156.5 / 78.7 fps**<br>4K 10-bit: **131.9 / 59.3 fps**（编 / 解） | H.264 / HEVC / VP9 / 系统级 AV1 硬解全通 |
-| 长时间稳定性（连续运行 5h 23m） | GPU 合成 **22.7 万帧 0 失败**，VCN **53.3 万帧 0 报错** | `WindowServer` 内存约 `511 MB`（较 RADV 减半），`hang_kills = 0`，`GC/MMVM Fault = 0x0` |
+| 长时间稳定性（连续运行 5h 23m） | GPU 合成 **22.7 万帧 0 失败**，VCN **53.3 万帧 0 报错** | `WindowServer` 内存约 `511 MB`（Build 75 + `v43` 长测基准；升级 `v79` 后冷启实测约 `407 MB`），`hang_kills = 0`，`GC/MMVM Fault = 0x0` |
 | 浅层 Deep Idle + 双路唤醒（可选 [`sleep-wake/`](sleep-wake/README.md)） | 合盖 `59.865 s` / `35.937 s`；菜单睡眠 **`93.877 s`** → 电源键 **`0.58 s`** 亮屏 | 插电态实测 `WindowServer` / 780M / VCN / RZ608 全员存活（纯电池掉电与 `<1W` S0i3 待测） |
 
 ---
@@ -123,7 +123,7 @@
 ├── sleep-wake/           # 可选玄派浅层 Deep Idle + 合盖/电源键双路唤醒模块（仅限 Tahoe 26.7.5 / XNU 25.6.0）
 │   ├── ACPI-Source/      # SSDT-DEEPIDLE.dsl 反编译源码
 │   ├── EFI/              # 预编译 SSDT-DEEPIDLE.aml 与带 IRQ7 补丁的 PhxS0ix.kext (UUID 17E50D17)
-│   ├── patches/          # PhxS0ix-irq7-level-activelow.patch (精确 2 行 unified diff)
+│   ├── patches/          # PhxS0ix-irq7-level-activelow.patch (1 处极性补丁，-2/+5 行 unified diff)
 │   ├── xuanpai_waked.c   # 玄派浅层睡眠守护源码（MIT）
 │   ├── local.xuanpai-waked.plist
 │   ├── install_shallow_sleep.sh    # 防呆安装脚本（动态探测 ESP + --dry-run + Min/MaxKernel 护栏）

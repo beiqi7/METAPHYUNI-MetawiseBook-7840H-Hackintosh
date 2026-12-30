@@ -28,7 +28,7 @@
 
 | 组件 | 上游项目 / 改动说明 | 许可证 |
 | --- | --- | --- |
-| `sleep-wake/EFI/Kexts/PhxS0ix.kext` (`v21.5.0`, LC_UUID `17E50D17-4DF4-3C8B-8CCB-A61712210F50`) | 上游 [lhdswl/mechrevo-wujie14-macos-tahoe](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe)（`v43` `scripts/macmini/phxs0ix/PhxS0ix.cpp` `v21.5.0`）+ 本仓库 2 行 IOAPIC IRQ 7 极性补丁（见 [`sleep-wake/patches/PhxS0ix-irq7-level-activelow.patch`](sleep-wake/patches/PhxS0ix-irq7-level-activelow.patch)） | **MIT 或 GPL-2.0-only** |
+| `sleep-wake/EFI/Kexts/PhxS0ix.kext` (`v21.5.0`, LC_UUID `17E50D17-4DF4-3C8B-8CCB-A61712210F50`) | 上游 [lhdswl/mechrevo-wujie14-macos-tahoe](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe)（`v43` `scripts/macmini/phxs0ix/PhxS0ix.cpp` `v21.5.0`）+ 本仓库 1 处 IOAPIC IRQ 7 极性补丁（`-2/+5` 行，见 [`sleep-wake/patches/PhxS0ix-irq7-level-activelow.patch`](sleep-wake/patches/PhxS0ix-irq7-level-activelow.patch)） | **MIT 或 GPL-2.0-only** |
 | `sleep-wake/EFI/ACPI/SSDT-DEEPIDLE.aml` 与 `sleep-wake/ACPI-Source/SSDT-DEEPIDLE.dsl` | 上游 [lhdswl/mechrevo-wujie14-macos-tahoe](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe)（含本仓库核验反编译 `.dsl` 源码） | **MIT 或 GPL-2.0-only** |
 | `sleep-wake/xuanpai_waked.c`, `local.xuanpai-waked.plist`, `install_shallow_sleep.sh`, `uninstall_shallow_sleep.sh`, `sleep-wake/README.md` | 本仓库原创（Serenite / beiqi7） | **MIT** |
 

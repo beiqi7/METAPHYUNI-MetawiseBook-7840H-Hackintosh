@@ -14,9 +14,9 @@
 ### 应急逃生开关速查
 
 - **内核级禁用 `PhxS0ix`**：OpenCore `boot-args` 加 `-phxs0ixoff`（或从应急 U 盘启动）
-- **运行期暂停睡眠守护**：`touch /Users/Shared/gpu/xuanpai-wake/off && sudo pmset -a disablesleep 1 sleep 0`（注意：仅 `touch off` 不会把 `disablesleep` 改回 `1`）
-- **跳过 780M M2 拉起**：`touch /Users/Shared/gpu/phxboot-off`
-- **紧急退出 `PhxNativeMetal`**：`touch /Users/Shared/gpu/phx-native-off`
+- **运行期暂停睡眠守护**：`sudo touch /Users/Shared/gpu/xuanpai-wake/off && sudo pmset -a disablesleep 1 sleep 0`（注意：仅 `touch off` 不会把 `disablesleep` 改回 `1`）
+- **跳过 780M M2 拉起**：`sudo touch /Users/Shared/gpu/phxboot-off`
+- **紧急退出 `PhxNativeMetal`**：`sudo touch /Users/Shared/gpu/phx-native-off`
 
 ---
 
@@ -84,7 +84,7 @@ sudo pmset -b displaysleep 5
 - **玄派专属适配点**：
   1. `boot-args` 自动注入 `-phxs0ix_no_rsmu`（不触碰无界 14 ALIB RSMU / EC RAM `0xFE0B0400`）；
   2. `xuanpai_waked` 在 `/var/db/phxboot.pending` 消失且 GPU 就绪后，配置玄派 `H_EC GPE 0x05 | LID0 0x16`（`gpe_mask = 0x400020`）、`ec_mods=0`、`lps0=0`、`oshint=0`、`dcn_s0i3=0`、`gpio_wake=15`；
-  3. 预编译 `PhxS0ix.kext`（UUID `17E50D17`）附带 2 行 `IOAPIC IRQ 7 Level+ActiveLow` 补丁，解决 `-vi2c-force-polling` 下电源键 `GPIO 0` 中断被吞的问题，并由 `install_shallow_sleep.sh` 强制写入 `MinKernel=25.6.0` / `MaxKernel=25.6.99`；
+  3. 预编译 `PhxS0ix.kext`（UUID `17E50D17`）附带 1 处 `IOAPIC IRQ 7 Level+ActiveLow` 极性补丁（`-2/+5` 行），解决 `-vi2c-force-polling` 下电源键 `GPIO 0` 中断被吞的问题，并由 `install_shallow_sleep.sh` 强制写入 `MinKernel=25.6.0` / `MaxKernel=25.6.99`；
   4. 醒来与 `bl_dark 1→0` 亮屏时由 `xuanpai_waked` 调用 `debug.nvaccelfb=9` 解锁送帧，防停帧。
 - **操作入口**（详见 [`sleep-wake/README.md`](../sleep-wake/README.md)）：
   ```bash
@@ -108,7 +108,7 @@ sudo pmset -b displaysleep 5
 1. **务必先在「系统设置 → 用户与群组」开启自动登录**，再启用 WindowServer 硬件合成（M2），否则登录界面容易黑屏。
 2. **随身保留一份可引导的 OpenCore 应急 U 盘**。
 3. **绝对不要直接运行上游写死 `OC_DEV="/dev/disk0s2"` 的安装脚本（如 `install_phxbringup_*`）**：玄派内置 SSD 的 EFI 分区号可能完全不同（须 `diskutil list` 核实）；且本仓库 EFI **已经包含**实机冷启验收通过的 Build 85 `PhxBringup.kext`，无需重复覆写。
-4. **绝对不要照搬无界 14 的机型专有文件**：不要安装上游原版未适配的 `PhxS0ix.kext`（含 `v22.7+`，缺少玄派 2 行 `IRQ 7` 电源键补丁且挂钩了面向 `26.7.3` 的私有调度器偏移）、`PhxCPPC.kext`、`phxcppcd.sh`、`edp-on.sh`（针对 `2880×1800@120Hz`）或 `custom-efi`（强绑定无界 14 的 `EC0` / AX200 / SN6140）。如需在玄派启用浅层睡眠，请仅使用本仓库 [`sleep-wake/`](../sleep-wake/README.md) 适配模块。
+4. **绝对不要照搬无界 14 的机型专有文件**：不要安装上游原版未适配的 `PhxS0ix.kext`（含 `v22.7+`，缺少玄派 1 处 `IRQ 7` 电源键极性补丁且挂钩了面向 `26.7.3` 的私有调度器偏移）、`PhxCPPC.kext`、`phxcppcd.sh`、`edp-on.sh`（针对 `2880×1800@120Hz`）或 `custom-efi`（强绑定无界 14 的 `EC0` / AX200 / SN6140）。如需在玄派启用浅层睡眠，请仅使用本仓库 [`sleep-wake/`](../sleep-wake/README.md) 适配模块。
 5. **每次重启后务必等 90 秒金丝雀锁消失**：确认 `/var/db/phxboot.pending` 不存在后再重启、关机或变更配置（未打 90 秒 `SIGTERM` 补丁的旧版 `phxboot.sh` 在前 90 秒内关机会残留该锁文件导致下次开机写入 `phxboot-off`）。
 
 ### 推荐部署顺序
@@ -123,7 +123,7 @@ sudo pmset -b displaysleep 5
    - 使用上游 `switch_metal_driver.sh` 切换到 `PhxNativeMetal`（如 `v79` `4BF6DDCC`，含 HDRImageConverter / VFX 修复、浏览器全局 `'av01'` AV1 硬解注册，零 Vulkan/RADV 依赖，`WindowServer` 内存占用可从 ~1.0 GB 降至 ~407 MB），并务必加 `--upgrade-ws` 后重启一次生效。
    - **随时无损回滚**：
      - 切回 RADV：`sudo bash <wujie14-repo>/scripts/macos/switch_metal_driver.sh --radv`
-     - 紧急关闭 Native：`touch /Users/Shared/gpu/phx-native-off`
+     - 紧急关闭 Native：`sudo touch /Users/Shared/gpu/phx-native-off`
      - 卸载 VCN：`sudo bash <wujie14-repo>/scripts/macos/install_vcn.sh --rollback`
 
 ---

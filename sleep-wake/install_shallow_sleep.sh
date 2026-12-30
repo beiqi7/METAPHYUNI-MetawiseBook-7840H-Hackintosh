@@ -276,13 +276,13 @@ if [ "$CUR_XNU" != "$EXPECTED_XNU" ] || [ "$CUR_MACOS" != "$EXPECTED_MACOS" ] ||
     log_warn "--force specified: continuing despite OS/Build/XNU mismatch!"
 fi
 
-# 6. PhxBringup Build 75 & PhxAccel readiness guard
+# 6. PhxBringup Build 75+ & PhxAccel readiness guard
 BR_VAL="$(sysctl -n debug.phx_deep_idle_resume 2>/dev/null || true)"
 IOP_VAL="$(sysctl -n debug.nvaccel_iop_ok 2>/dev/null || true)"
 
 GPU_READY=1
 if [ -z "$BR_VAL" ]; then
-    log_warn "sysctl debug.phx_deep_idle_resume is missing (PhxBringup Build 75 not loaded?)."
+    log_warn "sysctl debug.phx_deep_idle_resume is missing (PhxBringup Build 75+ not loaded?)."
     GPU_READY=0
 fi
 if [ -z "$IOP_VAL" ] || ! printf '%s\n' "$IOP_VAL" | grep -Eq '^[0-9]+$' || [ "$IOP_VAL" -le 0 ]; then
@@ -293,7 +293,7 @@ fi
 
 if [ "$GPU_READY" -ne 1 ]; then
     if [ "$FORCE" -ne 1 ]; then
-        log_error "GPU acceleration stack (PhxBringup Build 75 + PhxAccel) is not ready. Aborting."
+        log_error "GPU acceleration stack (PhxBringup Build 75+ + PhxAccel) is not ready. Aborting."
         log_error "Complete docs/POST_INSTALL.md Section 4 first, or pass --force if you know what you are doing."
         exit 1
     fi
@@ -646,6 +646,8 @@ log_info "Updated ESP files and verified ${CFG_PATH} with plutil -lint."
 
 # 13. Install xuanpai_waked binary and LaunchDaemon
 mkdir -p "$DAEMON_DIR"
+chown root:wheel "$DAEMON_DIR"
+chmod 755 "$DAEMON_DIR"
 cp "$TMP_BIN" "${DAEMON_BIN}.new"
 chown root:wheel "${DAEMON_BIN}.new"
 chmod 755 "${DAEMON_BIN}.new"
@@ -701,6 +703,6 @@ printf '       tail -n 20 /var/log/xuanpai-waked.log\n'
 printf '     Look for: armed Xuanpai shallow Deep Idle: gpe_mask=0x400020 gpio_wake=15 ... fails=0 pmset_rc=0\n'
 printf '  4. Emergency kill switches:\n'
 printf '     - Boot-time disable : add -phxs0ixoff to boot-args\n'
-printf '     - Runtime pause     : touch %s/off && sudo pmset -a disablesleep 1 sleep 0\n' "$DAEMON_DIR"
+printf '     - Runtime pause     : sudo touch %s/off && sudo pmset -a disablesleep 1 sleep 0\n' "$DAEMON_DIR"
 printf '     - Full clean revert : sudo %s/uninstall_shallow_sleep.sh\n' "$SCRIPT_DIR"
 printf '========================================================================\n'
