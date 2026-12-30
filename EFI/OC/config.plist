@@ -755,7 +755,7 @@
 				<key>BundlePath</key>
 				<string>PhxBringup.kext</string>
 				<key>Comment</key>
-				<string>AMD RDNA3 780M GPU bringup Build 75 (from lhdswl/mechrevo-wujie14-macos-tahoe, derived from nullarc)</string>
+				<string>AMD RDNA3 780M GPU bringup Build 85 (C23E3623, from lhdswl/mechrevo-wujie14-macos-tahoe ecebbb55, derived from nullarc)</string>
 				<key>Enabled</key>
 				<true/>
 				<key>ExecutablePath</key>

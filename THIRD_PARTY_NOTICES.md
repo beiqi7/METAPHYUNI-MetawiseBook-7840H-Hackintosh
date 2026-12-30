@@ -11,7 +11,7 @@
 | `ECEnabler.kext` | [1Revenger1/ECEnabler](https://github.com/1Revenger1/ECEnabler) | BSD-3-Clause |
 | AMD Vanilla Kernel Patches | [AMD-OSX/AMD_Vanilla](https://github.com/AMD-OSX/AMD_Vanilla) | BSD-3-Clause |
 | `AppleMCEReporterDisabler.kext` (`v1.2`, `org.xlnc.disabler.MCEReporter`) | XLNC / AMD OSX 社区 | 遵循上游许可证 |
-| `PhxBringup.kext` (Build 75) | [lhdswl/mechrevo-wujie14-macos-tahoe](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe)（衍生自 [luuumi-dev/nullarc](https://github.com/luuumi-dev/nullarc) / [QiRanChenk/nullarc](https://github.com/QiRanChenk/nullarc)） | MIT 或 GPL-2.0-only |
+| `PhxBringup.kext` (Build 85, LC_UUID `C23E3623-64D4-355A-9F49-501E7452E314`) | [lhdswl/mechrevo-wujie14-macos-tahoe](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe)（`ecebbb55`，衍生自 [luuumi-dev/nullarc](https://github.com/luuumi-dev/nullarc) / [QiRanChenk/nullarc](https://github.com/QiRanChenk/nullarc)） | MIT 或 GPL-2.0-only |
 | `XhciNudge.kext` (`v1.0.0`) | [MonkaKokosowa/XhciNudge](https://github.com/MonkaKokosowa/XhciNudge)（Copyright (c) 2026 Monika Mąka） | MIT |
 | `AirportMtkWlan.kext` (`v2.4.8` FullAWDL) | `laobamac`、`pengubow`、`OpenIntelWireless`（`AirportItlwm` on SimpleMtkWlan MediaTek HAL，Info.plist: `Copyright © 2026 laobamac, pengubow`）、[Arxusion/AirportMtkWlan](https://github.com/Arxusion/AirportMtkWlan) / `flxxxxddd` | 遵循上游许可证 |
 | `AirportMtkBtFw.kext`, `AirportMtkBtPatcher.kext` (`v2.4.8`) | [Arxusion/AirportMtkWlan](https://github.com/Arxusion/AirportMtkWlan) / `flxxxxddd` | 遵循上游许可证 |

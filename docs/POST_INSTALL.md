@@ -1,6 +1,6 @@
 # 玄派玄智星墨影 (METAPHYUNI MetawiseBook) 安装后配置与实战避坑指南
 
-本文记录在 **玄派玄智星墨影 (Ryzen 7 7840H / Radeon 780M `1002:15BF` rev `0xC7` / 32 GB)** 上从零跑通 **macOS Tahoe `26.7.5` (`25G450` / XNU `25.6.0`) + Build 75 零拷贝 + 原生 `PhxNativeMetal` + VCN 4.0.2 全格式硬解/硬编 + 可选浅层 Deep Idle 双路唤醒** 的完整关键步骤与实机避坑经验。
+本文记录在 **玄派玄智星墨影 (Ryzen 7 7840H / Radeon 780M `1002:15BF` rev `0xC7` / 32 GB)** 上从零跑通 **macOS Tahoe `26.7.5` (`25G450` / XNU `25.6.0`) + Build 85 零拷贝 + 原生 `PhxNativeMetal` + VCN 4.0.2 Zero-Copy v2.1 全格式硬解/硬编 + 可选浅层 Deep Idle 双路唤醒** 的完整关键步骤与实机避坑经验。
 
 > [!CAUTION]
 > **5 条绝对防砖与防丢数据红线（动手前请逐条确认）**：
@@ -74,7 +74,7 @@ sudo pmset -c displaysleep 10
 sudo pmset -b displaysleep 5
 ```
 
-- **关于自动熄屏（已实测通过）**：部署新版 `PhxAccel`（Build 75 生态）后，熄屏会物理切断 `PANEL_BLON` 彻底关闭背光并维持 16 Hz VBL 心跳防死锁，唤醒防闪屏实测约 **`62 ms`** 亮屏且零崩溃（随时可用 `pmset displaysleepnow` 手动立刻熄屏）。
+- **关于自动熄屏（已实测通过）**：部署新版 `PhxAccel`（`6B127622`，含上游 Issue #3/#4/#5 修复与硬件 Gamma v2）后，熄屏会物理切断 `PANEL_BLON` 彻底关闭背光并维持 16 Hz VBL 心跳防死锁，并修复了零拷贝息屏/唤醒撕裂白屏与浅睡眠唤醒 `deflash_tmo` 冻结问题（随时可用 `pmset displaysleepnow` 手动立刻熄屏）。
 - **注意**：如需长期无人值守熄屏过夜且不希望误入锁屏密码界面，建议在「系统设置 → 锁定屏幕」中关闭熄屏后要求密码；挂着 RustDesk 远程连接时，远程客户端会持有 `PreventUserIdleDisplaySleep` 阻止自动倒计时熄屏，断开连接或手动运行 `pmset displaysleepnow` 即可。
 
 ### 3.2 可选启用：玄派浅层 Deep Idle（Zen 4 CC6）+ 合盖 / 电源键双路唤醒
@@ -98,29 +98,29 @@ sudo pmset -b displaysleep 5
 
 ---
 
-## 四、部署 Radeon 780M 完整硬件加速（Build 75 + `PhxNativeMetal` + VCN 4.0.2）
+## 四、部署 Radeon 780M 完整硬件加速（Build 85 + `PhxNativeMetal` + VCN 4.0.2）
 
-本仓库 `EFI/OC/Kexts/PhxBringup.kext` 已内置来自 [`lhdswl/mechrevo-wujie14-macos-tahoe`](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe) 的 **Build 75** 内核扩展（支持 32 GB 动态统一显存池 `8 GiB vis + 8 GiB hi + 24 GiB GTT`、零拷贝显示及 VCN 4.0.2 队列接管）。
+本仓库 `EFI/OC/Kexts/PhxBringup.kext` 已内置来自 [`lhdswl/mechrevo-wujie14-macos-tahoe`](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe)（`ecebbb55`）的 **Build 85（`C23E3623`）** 内核扩展（支持 32 GB 动态统一显存池 `8 GiB vis + 8 GiB hi + 24 GiB GTT`、延迟 GFXHUB TLB、`PTE_FRAG`、256K 连续 BO 退避、10 ms GFXOFF 快速唤醒及 VCN 4.0.2 队列接管）。
 
 完整启用 Metal 3 桌面加速（M2）与 VCN 4.0.2 全格式硬解/硬编，还需部署系统侧组件，建议遵循以下 **3 阶段安全路线**：
 
 ### 前置安全红线（玄派机型务必遵守）
 1. **务必先在「系统设置 → 用户与群组」开启自动登录**，再启用 WindowServer 硬件合成（M2），否则登录界面容易黑屏。
 2. **随身保留一份可引导的 OpenCore 应急 U 盘**。
-3. **绝对不要直接运行上游的 `install_phxbringup_b75_backlight_fix.sh`**：该脚本硬编码了无界 14 的 `OC_DEV="/dev/disk0s2"` / `OC_EFI`，而玄派内置 SSD 的 EFI 分区号可能完全不同（须 `diskutil list` 核实）；且本仓库 EFI **已经包含** Build 75 `PhxBringup.kext`，无需重复覆写。
-4. **绝对不要照搬无界 14 的机型专有文件**：不要安装上游原版未适配的 `PhxS0ix.kext`、`PhxCPPC.kext`、`phxcppcd.sh`、`edp-on.sh`（针对 `2880×1800@120Hz`）或 `custom-efi`（强绑定无界 14 的 `EC0` / AX200 / SN6140）。如需在玄派启用浅层睡眠，请仅使用本仓库 [`sleep-wake/`](../sleep-wake/README.md) 适配模块。
-5. **每次重启后务必等 90 秒金丝雀锁消失**：确认 `/var/db/phxboot.pending` 不存在后再重启或变更配置。
+3. **绝对不要直接运行上游写死 `OC_DEV="/dev/disk0s2"` 的安装脚本（如 `install_phxbringup_*`）**：玄派内置 SSD 的 EFI 分区号可能完全不同（须 `diskutil list` 核实）；且本仓库 EFI **已经包含**实机冷启验收通过的 Build 85 `PhxBringup.kext`，无需重复覆写。
+4. **绝对不要照搬无界 14 的机型专有文件**：不要安装上游原版未适配的 `PhxS0ix.kext`（含 `v22.7+`，缺少玄派 2 行 `IRQ 7` 电源键补丁且挂钩了面向 `26.7.3` 的私有调度器偏移）、`PhxCPPC.kext`、`phxcppcd.sh`、`edp-on.sh`（针对 `2880×1800@120Hz`）或 `custom-efi`（强绑定无界 14 的 `EC0` / AX200 / SN6140）。如需在玄派启用浅层睡眠，请仅使用本仓库 [`sleep-wake/`](../sleep-wake/README.md) 适配模块。
+5. **每次重启后务必等 90 秒金丝雀锁消失**：确认 `/var/db/phxboot.pending` 不存在后再重启、关机或变更配置（未打 90 秒 `SIGTERM` 补丁的旧版 `phxboot.sh` 在前 90 秒内关机会残留该锁文件导致下次开机写入 `phxboot-off`）。
 
 ### 推荐部署顺序
 1. **阶段 1（GPU 底座 + 零拷贝显示）**：
-   - 从 [`lhdswl/mechrevo-wujie14-macos-tahoe`](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe) 获取新版 `PhxAccel.kext`（含 DCN 真零拷贝翻页、165 Hz / 60 Hz 切换、亮度滑块修复、IOGVA 能力声明）安装到 `/Library/Extensions/` 并重建 Auxiliary Kernel Cache；
+   - 从 [`lhdswl/mechrevo-wujie14-macos-tahoe`](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe) 获取修复了 Issue #3/#4/#5 的新版 `PhxAccel.kext`（`6B127622`，含 DCN 真零拷贝原子锁存、165 Hz / 60 Hz 切换、亮度滑块修复、硬件 Gamma v2、浅睡眠防冻结自愈、IOGVA 能力声明）安装到 `/Library/Extensions/` 并重建 Auxiliary Kernel Cache；
    - 部署 `/Users/Shared/gpu/` 运行时（含 `bringup5` 74 MiB 动态 TMR、`phxboot.sh`、`phxctl`、`mesboot` 与 `linux-firmware` 固件，注意本机 PSP 固件 `SOS 0x002d1664` 的 `LOAD_TOC` 明确要求 **`74 MiB (0x04a00000)` TMR**，旧版硬编码 64 MiB 会触发 `SETUP_TMR -> 0xffff0006`）；
-   - 重启等待 90 秒保护窗后，验证 `PhxBringup Build 75`、`phxboot` `done` 及 165 Hz 零拷贝桌面。
+   - 重启等待 90 秒保护窗后，验证 `PhxBringup Build 85`、`PhxAccel 6B127622`、`phxboot` `done` 及 165 Hz 桌面（随后可在线热测 `sudo sysctl -w debug.phxfb_zerocopy=1`，确认 `debug.phxfb_zc_faults == 0` 且熄屏/唤醒无白屏）。
 2. **阶段 2（VCN 4.0.2 全格式硬解/硬编）**：
    - 运行上游 `scripts/macos/install_vcn.sh` 部署 `vcn_4_0_2.bin`、`vcnup`、`PhxVADriver.bundle` / `AMDRadeonVADriver2.bundle` / `PhxAV1VideoDecoder.bundle` 及开机守护 `/Library/LaunchDaemons/local.vcnboot.plist`（全在 Data 卷可写路径，不破坏 SSV）；
    - 验证 `sysctl debug.phxvcn debug.phxmmvm debug.phx_hevc_boardid debug.phx_av1_cap` 均为 `1`。
 3. **阶段 3（切换去 Vulkan 纯原生 `PhxNativeMetal`）**：
-   - 使用上游 `switch_metal_driver.sh` 切换到 `PhxNativeMetal`（含浏览器全局 `'av01'` AV1 硬解注册，零 Vulkan/RADV 依赖，`WindowServer` 内存占用可从 ~1.0 GB 降至 ~511 MB），并加 `--upgrade-ws` 后重启一次生效。
+   - 使用上游 `switch_metal_driver.sh` 切换到 `PhxNativeMetal`（如 `v79` `4BF6DDCC`，含 HDRImageConverter / VFX 修复、浏览器全局 `'av01'` AV1 硬解注册，零 Vulkan/RADV 依赖，`WindowServer` 内存占用可从 ~1.0 GB 降至 ~407 MB），并务必加 `--upgrade-ws` 后重启一次生效。
    - **随时无损回滚**：
      - 切回 RADV：`sudo bash <wujie14-repo>/scripts/macos/switch_metal_driver.sh --radv`
      - 紧急关闭 Native：`touch /Users/Shared/gpu/phx-native-off`
@@ -145,8 +145,8 @@ sudo pmset -b displaysleep 5
 
 1. **`boot-args` 与 `revpatch` 安全红线**：
    - **务必使用 `revpatch=sbvmm`（切勿使用 `revpatch=cpuname`）**：上游明确指出 Tahoe 下开启 `revpatch=cpuname` 存在 `AppleSystemInfo` `SIGBUS` 崩溃风险，且本配置未设置 `revcpu`/`revcpuname`，切勿再手动加回 `cpuname`。
-   - **稳定后可按需移除**：`phxdebug=1`（减少 `PhxTrace` 调试日志与同步开销，可改善 165 Hz 连续 Metal 渲染帧时间抖动）以及 `-v`（隐藏开机跑码）。
-   - **切勿删除**：`revpatch=sbvmm`、`ipc_control_port_options=0`、`-amfipassbeta`、`amfi=0x80`、`amfi_get_out_of_my_way=0x1`、`-vi2c-force-polling`、`xhcinudge=1`、`shdaid=12`、`bt_pcie_srs=1`、`bt-transport-override=0`（以及启用睡眠后的 `-phxs0ix_no_rsmu`）。
+   - **稳定后可按需移除**：仅 `-v`（隐藏开机跑码）。
+   - **切勿删除**：`revpatch=sbvmm`、`ipc_control_port_options=0`、`-amfipassbeta`、`amfi=0x80`、`amfi_get_out_of_my_way=0x1`、`-vi2c-force-polling`、`xhcinudge=1`、`shdaid=12`、**`phxdebug=1`**（`PhxBringup` 放行 `bringup5.sh` / `phxctl` 写寄存器做核显初始化的必需开关，删除会导致开机 `GPU bring-up failed` 退回无加速白屏）、`bt_pcie_srs=1`、`bt-transport-override=0`（以及启用睡眠后的 `-phxs0ix_no_rsmu`）。
 2. **`UEFI -> APFS -> EnableJumpstart = false` 切勿改回 `true`**：
    - 本配置使用 Tahoe 兼容的对齐 APFS 驱动 `apfs_aligned.efi` 替代 OpenCore 内置 Jumpstart，若手痒把 `EnableJumpstart` 改回 `true` 会导致 APFS 驱动冲突无法识别系统卷。
 3. **`SSDT-CPUR.aml` 跨机型提醒**：

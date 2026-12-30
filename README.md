@@ -8,7 +8,7 @@
 
 **玄派玄智星墨影（METAPHYUNI MetawiseBook）** 笔记本（AMD Ryzen 7 7840H / Radeon 780M）的 OpenCore 黑苹果引导配置与玄派专属浅层睡眠模块，实测稳定运行 **macOS Tahoe 26.7.5 (`25G450` / Darwin `25.6.0`)**。
 
-本仓库基础 EFI 集成 **`PhxBringup.kext` Build 75**（来自 [`lhdswl/mechrevo-wujie14-macos-tahoe`](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe)，衍生自 [`luuumi-dev/nullarc`](https://github.com/luuumi-dev/nullarc)）、**MediaTek RZ608 (`MT7921K`) 全功能 Wi-Fi 6 + AirDrop (FullAWDL) + 蓝牙**、**Senary CX8400 声卡**、**自研 `SSDT-BATT` 70 Wh 电池 16 位溢出修复**，以及 **AMD XHCI 2 秒卡顿修复 (`XhciNudge`)**；并额外在 [`sleep-wake/`](sleep-wake/README.md) 中提供**可选启用**的玄派浅层 Deep Idle（Zen 4 CC6）+ 合盖/电源键双路唤醒套件。
+本仓库基础 EFI 集成 **`PhxBringup.kext` Build 85**（`LC_UUID: C23E3623`，来自 [`lhdswl/mechrevo-wujie14-macos-tahoe`](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe) `ecebbb55`，衍生自 [`luuumi-dev/nullarc`](https://github.com/luuumi-dev/nullarc)）、**MediaTek RZ608 (`MT7921K`) 全功能 Wi-Fi 6 + AirDrop (FullAWDL) + 蓝牙**、**Senary CX8400 声卡**、**自研 `SSDT-BATT` 70 Wh 电池 16 位溢出修复**，以及 **AMD XHCI 2 秒卡顿修复 (`XhciNudge`)**；并额外在 [`sleep-wake/`](sleep-wake/README.md) 中提供**可选启用**的玄派浅层 Deep Idle（Zen 4 CC6）+ 合盖/电源键双路唤醒套件。
 
 > [!CAUTION]
 > **动手前必读 · 必备应急准备与 5 条防砖红线**：
@@ -56,9 +56,9 @@
 | --- | --- | --- | --- |
 | **机型** | 玄派玄智星墨影 (`METAPHYUNI MetawiseBook`) | — | — |
 | **CPU** | AMD Ryzen 7 7840H (8C/16T) | 正常 | AMD Vanilla 补丁 + `AppleMCEReporterDisabler.kext` + `SSDT-CPUR.aml`（玄派历史沿用，非同机型应先禁用）；实测全核稳 `4.30 GHz` / 峰值 `4.36 GHz`（贴合本机 Windows 狂暴模式 `~4.4 GHz`） |
-| **核显** | AMD Radeon 780M (RDNA 3, `1002:15BF` rev `0xC7`, 4 GB UMA) | 需配系统侧组件 | 基础 EFI 内置 `PhxBringup.kext` **Build 75**；配合系统侧 `PhxAccel` + `PhxNativeMetal` + VCN 4.0.2 开启完整 Metal 3 与硬解，详见 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md) |
+| **核显** | AMD Radeon 780M (RDNA 3, `1002:15BF` rev `0xC7`, 4 GB UMA) | 需配系统侧组件 | 基础 EFI 内置 `PhxBringup.kext` **Build 85**（`C23E3623`）；配合系统侧 `PhxAccel`（`6B127622`）+ `PhxNativeMetal`（`v79` `4BF6DDCC`）+ VCN 4.0.2 Zero-Copy v2.1 开启完整 Metal 3 与硬解，详见 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md) |
 | **内屏** | 16.1" `2560 × 1440 @ 165 Hz` | 正常 | `2560×1440 @ 165.00 Hz` 原生背光调节（`BrightnessKeys.kext` + `SSDT-ALS0.aml`），自动熄屏实测物理断 `PANEL_BLON`、唤醒 `62 ms` |
-| **内存** | 32 GB LPDDR5 6400 MHz | 正常 | 4 GB 分配给 UMA，系统可用余量充足，32 GB 下 Build 75 动态池为 `8 GiB vis + 8 GiB hi + 24 GiB GTT` |
+| **内存** | 32 GB LPDDR5 6400 MHz | 正常 | 4 GB 分配给 UMA，系统可用余量充足，32 GB 下 Build 85 动态池为 `8 GiB vis + 8 GiB hi + 24 GiB GTT`（支持 `PTE_FRAG` 与 256K 连续 BO 退避） |
 | **固态硬盘** | SSSTC CL5-8D1024 1 TB NVMe | 正常 | PCIe 4.0 x4 (`16.0 GT/s`)，TRIM 已开启（`NVMeFix.kext` + `apfs_aligned.efi`，`EnableJumpstart=false` 切勿改回 `true`） |
 | **无线网卡** | **MediaTek RZ608 (`MT7921K`, `14C3:0608`)** | 正常 | `AirportMtkWlan.kext` **FullAWDL v2.4.8**，实测 Wi-Fi 6 `1201 Mbps` + `awdl0` / **AirDrop** 可用（实为 `MT7921K`，**非** MT7922 / RZ616 `14C3:0616`） |
 | **蓝牙** | **MediaTek RZ608 (`0E8D:0608`)** | 正常 | `AirportMtkBtFw.kext` + `AirportMtkBtPatcher.kext` v2.4.8（`bt_pcie_srs=1 bt-transport-override=0`；注：驱动在 macOS 下报 `SRS_7922`，属驱动上报标识而非 MT7922 硬件） |
@@ -75,7 +75,7 @@
 ## 完整系统侧加速后的实测表现（参考）
 
 > [!IMPORTANT]
-> **仅复制本仓库的 EFI 不能自动获得 780M Metal 3 加速与 VCN 硬解。** 下表数据为在**本 EFI（Build 75 `PhxBringup.kext`）+ 系统侧部署 `PhxAccel` 零拷贝 + `PhxNativeMetal`（零 Vulkan）+ VCN 4.0.2 套件**后的实机连续稳跑 5 小时以上测试结果；完整部署方法见 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md)。
+> **仅复制本仓库的 EFI 不能自动获得 780M Metal 3 加速与 VCN 硬解。** 下表长测基准采自 **Build 75 `PhxBringup.kext` + `PhxAccel` + `PhxNativeMetal`（`v43` `CE57DAAF`）+ VCN 4.0.2** 连续稳跑 5 小时以上实测；本仓库 EFI 现已进一步冷启验收升级至 **`PhxBringup` Build 85（`C23E3623`）**，实机配合 `PhxAccel`（`6B127622`，含上游 Issue #3/#4/#5 修复与硬件 Gamma v2）+ `PhxNativeMetal`（`v79` `4BF6DDCC`，`WindowServer` 冷启内存降至 **`~407 MB`**）+ VCN Zero-Copy v2.1 + DCN 3.1.4 硬件零拷贝（`zc_faults=0`）全绿通过。完整部署方法见 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md)。
 
 | 测试项目 | 实测结果 | 备注 |
 | --- | --- | --- |
@@ -102,7 +102,7 @@
    - 首次进桌面先锁死睡眠防睡死：`sudo pmset -a disablesleep 1 sleep 0 hibernatemode 0 standby 0 autopoweroff 0 powernap 0 proximitywake 0 tcpkeepalive 0 womp 0`。
    - 按 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md) 部署 `PhxAccel` + VCN 4.0.2 + `PhxNativeMetal`（务必先开自动登录，且**不要**运行无界 14 写死 `disk0s2` 的脚本或照搬无界 14 `edp-on.sh` / `PhxCPPC`）。
 5. **（可选）启用玄派浅层 Deep Idle + 合盖/电源键双路唤醒**：
-   - 仅限已跑通 `PhxBringup` Build 75 + `PhxAccel` 的 **`macOS 26.7.5 / XNU 25.6.0`** 系统；在确认 `/var/db/phxboot.pending` 消失后，按 [`sleep-wake/README.md`](sleep-wake/README.md) 先跑 `sudo ./install_shallow_sleep.sh --dry-run` 预检再安装，随时可用 `uninstall_shallow_sleep.sh` 一键无损回滚。
+   - 仅限已跑通 `PhxBringup` Build 75/85 + `PhxAccel` 的 **`macOS 26.7.5 / XNU 25.6.0`** 系统；在确认 `/var/db/phxboot.pending` 消失后，按 [`sleep-wake/README.md`](sleep-wake/README.md) 先跑 `sudo ./install_shallow_sleep.sh --dry-run` 预检再安装，随时可用 `uninstall_shallow_sleep.sh` 一键无损回滚。
 
 ---
 
@@ -155,7 +155,7 @@
 | --- | --- | --- | --- |
 | 核心基础 | `Lilu.kext` / `VirtualSMC.kext` | `1.7.2` / `1.3.8` | 补丁框架与 SMC 模拟 |
 | 核心基础 | `AppleMCEReporterDisabler.kext` / `RestrictEvents.kext` / `AMFIPass.kext` | `1.2` / `1.1.6` / `1.4.1` | AMD MCE 禁用（XLNC）、`sbvmm` 支持与 AMFI 放行 |
-| 核显 | `PhxBringup.kext` | `1.0.0` (Build 75) | 来自 `lhdswl/mechrevo-wujie14-macos-tahoe`，支持动态池、零拷贝与 VCN 4.0.2（`MinKernel=25.0.0`） |
+| 核显 | `PhxBringup.kext` | `1.0.0` (Build 85, `C23E3623`) | 来自 `lhdswl/mechrevo-wujie14-macos-tahoe`（`ecebbb55`），支持动态池、延迟 TLB、`PTE_FRAG`、256K 连续 BO 退避与 VCN 4.0.2（`MinKernel=25.0.0`） |
 | 声卡 | `SimpleHDA.kext` | `1.0.3` | Tahoe Senary CX8400 (`shdaid=12`，`MinKernel=25.0.0`) |
 | 无线与蓝牙 | `AirportMtkWlan.kext` (FullAWDL) / `AirportMtkBtFw.kext` / `AirportMtkBtPatcher.kext` | `2.4.8` | MediaTek RZ608 (`MT7921K`) 原生 Wi-Fi 6 + AirDrop + 蓝牙（`25.0.0–25.99.99`） |
 | 有线网卡 | `RealtekRTL8111.kext` | `3.0.2` | Realtek 千兆有线网口 (`10EC:8168`) |
@@ -171,8 +171,9 @@
 ```
 
 - **切勿添加 `cpuname` 到 `revpatch`**：本仓库已改为 **`revpatch=sbvmm`**（禁止 `revpatch=cpuname,sbvmm`），避免 Tahoe 上 `AppleSystemInfo` 触发 `SIGBUS` 崩溃。
-- **稳定后可按需移除**：`-v`（隐藏开机跑码）、`phxdebug=1`（减少 `PhxTrace` 日志开销，改善 165 Hz 连续帧时间稳定性）。
-- **建议保留**：其余全部参数均为 AMD / 核显 / 触控板 / USB / 声卡 / 蓝牙所必需。
+- **切勿移除 `phxdebug=1`**：`PhxBringup` 的 MMIO 寄存器写入与 GPU 初始化接口（`bringup5.sh` / `phxctl` / `mesboot`）硬依赖 `phxdebug=1` 授权（见源码 `PhxBringup::writeReg`）；**删除它会导致开机 `GPU bring-up failed` 并退回无加速白屏**。
+- **稳定后可按需移除**：仅 `-v`（隐藏开机跑码）。
+- **建议保留**：其余全部参数（含 `phxdebug=1`）均为 AMD / 核显初始化 / 触控板 / USB / 声卡 / 蓝牙所必需。
 - **启用 [`sleep-wake/`](sleep-wake/README.md) 时**：安装脚本会自动追加 **`-phxs0ix_no_rsmu`**（禁用无界 14 ALIB RSMU 开机写入）。
 
 </details>
@@ -195,7 +196,7 @@
 
 - [Acidanthera / OpenCorePkg](https://github.com/acidanthera/OpenCorePkg) 及 Lilu、VirtualSMC、RestrictEvents、NVMeFix、BrightnessKeys、ECEnabler、VoodooPS2、VoodooInput
 - [AMD OSX / AMD_Vanilla](https://github.com/AMD-OSX/AMD_Vanilla) — AMD Ryzen 内核补丁 & XLNC (`AppleMCEReporterDisabler`)
-- [lhdswl / mechrevo-wujie14-macos-tahoe](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe) — `PhxBringup` Build 75、`PhxS0ix` / `SSDT-DEEPIDLE`、零拷贝 `PhxAccel`、`PhxNativeMetal` 与 VCN 4.0.2 生态
+- [lhdswl / mechrevo-wujie14-macos-tahoe](https://github.com/lhdswl/mechrevo-wujie14-macos-tahoe) — `PhxBringup` Build 85、`PhxS0ix` / `SSDT-DEEPIDLE`、零拷贝 `PhxAccel`、`PhxNativeMetal` 与 VCN 4.0.2 生态
 - [luuumi-dev / nullarc](https://github.com/luuumi-dev/nullarc) & [QiRanChenk / nullarc](https://github.com/QiRanChenk/nullarc) — Radeon 780M 驱动上游
 - [MonkaKokosowa / XhciNudge](https://github.com/MonkaKokosowa/XhciNudge) — 修复 AMD XHCI 单 MSI 向量 USB 延迟（MIT）
 - [Arxusion / AirportMtkWlan](https://github.com/Arxusion/AirportMtkWlan)、`laobamac`、`pengubow`、`OpenIntelWireless`（`AirportItlwm` / SimpleMtkWlan HAL）& `flxxxxddd` — MediaTek RZ608 原生 Wi-Fi / AWDL / 蓝牙驱动
