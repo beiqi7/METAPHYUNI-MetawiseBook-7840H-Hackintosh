@@ -57,7 +57,7 @@
 | --- | --- | --- | --- |
 | **机型** | 玄派玄智星墨影 (`METAPHYUNI MetawiseBook`) | — | — |
 | **CPU** | AMD Ryzen 7 7840H (8C/16T) | 正常 | AMD Vanilla 补丁 + `AppleMCEReporterDisabler.kext` + `SSDT-CPUR.aml`（玄派历史沿用，非同机型应先禁用）；实测全核稳 `4.30 GHz` / 峰值 `4.36 GHz`（贴合本机 Windows 狂暴模式 `~4.4 GHz`） |
-| **核显** | AMD Radeon 780M (RDNA 3, `1002:15BF` rev `0xC7`, 4 GB UMA) | 需配系统侧组件 | 基础 EFI 内置 `PhxBringup.kext` **Build 85**（`C23E3623`）；配合系统侧 `PhxAccel`（`6B127622`）+ `PhxNativeMetal`（`v79` `4BF6DDCC`）+ VCN 4.0.2 Zero-Copy v2.1 开启完整 Metal 3 与硬解，详见 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md) |
+| **核显** | AMD Radeon 780M (RDNA 3, `1002:15BF` rev `0xC7`, 4 GB UMA) | 需配系统侧组件 | 基础 EFI 内置 `PhxBringup.kext` **Build 85**（`C23E3623`）；配合系统侧 `PhxAccel`（`6B127622`）+ `PhxNativeMetal`（上游 `v79` `4BF6DDCC` / 本机自编补丁版 `97C2BF52`）+ VCN 4.0.2 Zero-Copy v2.1（含 HEVC 首帧 IDR 防爆与色域/DPB 修正 `5E8129C6`）开启完整 Metal 3 与硬解/硬编，详见 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md) |
 | **内屏** | 16.1" `2560 × 1440 @ 165 Hz` | 正常 | `2560×1440 @ 165.00 Hz` 原生背光调节（`BrightnessKeys.kext` + `SSDT-ALS0.aml`），自动熄屏实测物理断 `PANEL_BLON`、唤醒 `62 ms` |
 | **内存** | 32 GB LPDDR5 6400 MHz | 正常 | 4 GB 分配给 UMA，系统可用余量充足，32 GB 下 Build 85 动态池为 `8 GiB vis + 8 GiB hi + 24 GiB GTT`（支持 `PTE_FRAG` 与 256K 连续 BO 退避） |
 | **固态硬盘** | SSSTC CL5-8D1024 1 TB NVMe | 正常 | PCIe 4.0 x4 (`16.0 GT/s`)，TRIM 已开启（`NVMeFix.kext` + `apfs_aligned.efi`，`EnableJumpstart=false` 切勿改回 `true`） |
@@ -76,7 +76,7 @@
 ## 完整系统侧加速后的实测表现（参考）
 
 > [!IMPORTANT]
-> **仅复制本仓库的 EFI 不能自动获得 780M Metal 3 加速与 VCN 硬解。** 下表长测基准采自 **Build 75 `PhxBringup.kext` + `PhxAccel` + `PhxNativeMetal`（`v43` `CE57DAAF`）+ VCN 4.0.2** 连续稳跑 5 小时以上实测；本仓库 EFI 现已进一步冷启验收升级至 **`PhxBringup` Build 85（`C23E3623`）**，实机配合 `PhxAccel`（`6B127622`，含上游 Issue #3/#4/#5 修复与硬件 Gamma v2）+ `PhxNativeMetal`（`v79` `4BF6DDCC`，`WindowServer` 冷启内存降至 **`~407 MB`**）+ VCN Zero-Copy v2.1 + DCN 3.1.4 硬件零拷贝（单次翻页 `8 µs`，已于插电态实测通过自动熄屏及合盖/电源键浅层休眠恢复，`zc_faults=0`）全绿通过。完整部署方法见 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md)。
+> **仅复制本仓库的 EFI 不能自动获得 780M Metal 3 加速与 VCN 硬解。** 下表长测基准采自 **Build 75 `PhxBringup.kext` + `PhxAccel` + `PhxNativeMetal`（`v43` `CE57DAAF`）+ VCN 4.0.2** 连续稳跑 5 小时以上实测；本仓库 EFI 现已进一步冷启验收升级至 **`PhxBringup` Build 85（`C23E3623`）**，实机配合 `PhxAccel`（`6B127622`，含上游 Issue #3/#4/#5 修复与硬件 Gamma v2）+ `PhxNativeMetal`（基于上游 `v79` `ecebbb55` 本地自编 Mesa 26.2 ACO/NIR 补丁版 `97C2BF52`，修复 BO 压力回收破坏 `_pendingDccClears`、`ENOSPC` 重试与 WindowServer reaper 背压，`WindowServer` 冷启内存约 **`~407–418 MB`**）+ VCN Zero-Copy v2.1（HEVC 首帧 IDR 防爆/DPB/色域补丁版 `5E8129C6`，RustDesk `hevc_videotoolbox` 硬编与 H.264/HEVC 硬解实测通过）+ DCN 3.1.4 硬件零拷贝（单次翻页 `8 µs`，已于插电态实测通过自动熄屏及合盖/电源键浅层休眠恢复，`zc_faults=0`）全绿通过。完整部署方法见 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md)。
 
 | 测试项目 | 实测结果 | 备注 |
 | --- | --- | --- |
@@ -183,7 +183,7 @@
 
 ## 已知限制与安全提示
 
-1. **VCN 4.0.2 HEVC 硬件编码控码问题**：实测 VCN H.264 硬编控码正常，但 **HEVC 硬编目前无视码率上限**（动态画面易飙升至数十至数百 Mbps 并偶发 ~2.5–2.8 秒阻塞）。使用 RustDesk 等远程桌面做被控端时，建议改用软件 **VP8 / VP9 / AV1 @ 60 FPS** 编码（7840H 软编极轻松）。
+1. **VCN 4.0.2 HEVC 硬件编码与 RustDesk 开机竞态提示**：升级至 VCN Zero-Copy v2.1 后，实测 2560×1440 H.264 / HEVC 硬编稳态控码均已正常（`180/180` 帧硬解零错、零阻塞）；但原版 `phx_vcn_hevc_enc.h` 存在第 0 帧盲编 IDR 峰值偏大（`405 KB–1.30 MB`，在自编补丁版 `5E8129C6` 中已压降至 `346–482 KB`，`4M +lim` 码率降 31–39%）、非参考帧 `TRAIL_N` 改写 DPB 槽与色域写死 `FULL` 等瑕疵。此外 RustDesk 若开机时比 `vcnboot.sh` 早 2 秒探测，会缓存空 `"ram_encode": []` 导致退回 CPU，须在 `vcnboot.sh` 激活 `debug.phxvcn=1` 后清理过期的空 `RustDesk_hwcodec.toml` 并刷新服务（详见 [`docs/POST_INSTALL.md`](docs/POST_INSTALL.md)）。
 2. **外接显示器（HDMI / Type-C DP）**：本仓库仅针对内置 `2560×1440 @ 165 Hz` eDP 面板实测；外接屏尚未验证，取决于上游 `PhxAccel` 进展。
 3. **USB 定制与 USB-C 热插拔**：当前为通用 `UTBDefault.kext`，建议在 Windows 用 USBToolBox 生成专属 `UTBMap.kext` 替换并屏蔽 `FT9201Fingerprint`；频繁热插拔 Type-C PD 坞如遇卡顿，可结合本机 DSDT 按需补加 `SSDT-ALIB.aml`。
 4. **安全策略、TCC 与浏览器限制**：因需加载未签名核显驱动栈，配置启用了 `SecureBootModel = Disabled`、`csr-active-config = 7F080000` 及 `amfi=0x80` / `amfi_get_out_of_my_way=0x1`。系统安全性低于真 Mac，不支持 Safari FairPlay DRM（Apple TV+ / Netflix）；个别 App 的 TCC 权限弹窗可能异常；Safari `WebKit.GPU` 沙盒被拒访问 `PhxBringup`，日常浏览建议优先使用 Chromium 系浏览器。

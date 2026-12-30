@@ -119,9 +119,10 @@ sudo pmset -b displaysleep 5
    - 重启等待 90 秒保护窗后，验证 `PhxBringup Build 85`、`PhxAccel 6B127622`、`phxboot` `done` 及 165 Hz 桌面；随后可在线热测 `sudo sysctl -w debug.phxfb_zerocopy=1`，在实机确认 `debug.phxfb_zc_faults == 0` 且熄屏/合盖浅睡恢复正常后，可于 `/Users/Shared/gpu/phxboot.sh` 90 秒看门狗通过并清除 `/var/db/phxboot.pending` 之后追加开机自动开启（建议以 `[ ! -e "$G/zerocopy-off" ]` 为门控，避免照搬无界 14 的 `phxcppcd.sh`）。
 2. **阶段 2（VCN 4.0.2 全格式硬解/硬编）**：
    - 运行上游 `scripts/macos/install_vcn.sh` 部署 `vcn_4_0_2.bin`、`vcnup`、`PhxVADriver.bundle` / `AMDRadeonVADriver2.bundle` / `PhxAV1VideoDecoder.bundle` 及开机守护 `/Library/LaunchDaemons/local.vcnboot.plist`（全在 Data 卷可写路径，不破坏 SSV）；
-   - 验证 `sysctl debug.phxvcn debug.phxmmvm debug.phx_hevc_boardid debug.phx_av1_cap` 均为 `1`。
+   - 验证 `sysctl debug.phxvcn debug.phxmmvm debug.phx_hevc_boardid debug.phx_av1_cap` 均为 `1`；
+   - 如使用 RustDesk 等开机自启视频编码服务，建议在 `vcnboot.sh` 激活 `debug.phxvcn=1` 并重启 `VT*XPCService` 之后，检测并清除在 VCN 就绪前生成的空 `"ram_encode": []` 缓存文件（`RustDesk_hwcodec.toml`），防止其开机竞态永久回退 CPU 软编。
 3. **阶段 3（切换去 Vulkan 纯原生 `PhxNativeMetal`）**：
-   - 使用上游 `switch_metal_driver.sh` 切换到 `PhxNativeMetal`（如 `v79` `4BF6DDCC`，含 HDRImageConverter / VFX 修复、浏览器全局 `'av01'` AV1 硬解注册，零 Vulkan/RADV 依赖，`WindowServer` 内存占用可从 ~1.0 GB 降至 ~407 MB），并务必加 `--upgrade-ws` 后重启一次生效。
+   - 使用上游 `switch_metal_driver.sh` 切换到 `PhxNativeMetal`（上游 `v79` `4BF6DDCC` 或叠加 BO 压力回收 DCC/ENOSPC/WindowServer reaper 背压修复的自编补丁版 `97C2BF52`，含 HDRImageConverter / VFX 修复、浏览器全局 `'av01'` AV1 硬解注册，零 Vulkan/RADV/LLVM 依赖，`WindowServer` 内存占用可从 ~1.0 GB 降至 ~407–418 MB），并务必加 `--upgrade-ws` 后重启一次生效。
    - **随时无损回滚**：
      - 切回 RADV：`sudo bash <wujie14-repo>/scripts/macos/switch_metal_driver.sh --radv`
      - 紧急关闭 Native：`sudo touch /Users/Shared/gpu/phx-native-off`
@@ -159,8 +160,8 @@ sudo pmset -b displaysleep 5
    - 当前使用通用的 `UTBDefault.kext`，在 `pmset -g assertions` 中会看到内置设备被标为外部 USB 设备（包括 macOS 不可用的 FocalTech 指纹 `FT9201Fingerprint` @ `XHC0 PRT3`、蓝牙 `XHC0 PRT5`、摄像头 `XHC1 PRT1`）。建议在 Windows 下用 [USBToolBox](https://github.com/USBToolBox/tool) 生成 `UTBMap.kext`：将蓝牙与摄像头标为 `255 (Internal)`，并屏蔽 `FT9201Fingerprint`。
 6. **可选补充 `SSDT-ALIB.aml`**：
    - 如频繁热插拔 USB-C PD 扩展坞遇到 `\_SB.ALIB(0x0C)` 导致的短暂卡顿（上游 Bug B-01），可结合本机 DSDT 的 `ALIB` 方法特征补充 `SSDT-ALIB.aml`。
-7. **远程桌面（RustDesk 等）编码器选择**：
-   - 实测 VCN 4.0.2 下 **H.264 硬编控码正常**，但 **HEVC (`hevc_videotoolbox`) 硬编目前存在控码失效问题**（滚动页面时码率可飙升至数十至数百 Mbps，偶发 ~2.5–2.8 秒单帧阻塞）。
-   - 在 RustDesk 作为被控端时，建议关闭服务端「硬件编解码」（或在主控端切换为 **VP8 / VP9 / AV1 软件编码 @ 60 FPS**，7840H 8C/16T 软编极轻松），流畅度与延迟远优于 VCN HEVC。
+7. **远程桌面（RustDesk 等）硬编启用与开机竞态避坑**：
+   - 升级至 VCN 4.0.2 Zero-Copy v2.1 后，实测 2560×1440 下 H.264 与 **HEVC (`hevc_videotoolbox`)** 稳态控码均正常（零阻塞、`180/180` 帧硬解零错）；原版 `phx_vcn_hevc_enc.h` 在第 0 帧盲编 IDR 时可能飙出 `405 KB–1.30 MB` 瞬时尖峰（自编补丁版 `5E8129C6` 已加入首帧自适应上限 + 2 帧平滑过渡、`TRAIL_N` 非参考帧 DPB 保护与 `STUDIO/FULL` 色域修正，将 `2560×1440` 首帧压至 `346–482 KB`，`4M +lim` 码率收敛至 `3.40–3.41 Mbps`）。
+   - **开机回退 CPU 排错**：RustDesk 随用户会话启动时，往往比 `local.vcnboot` 完成 `debug.phxvcn=1` 早约 2 秒，导致 `check-hwcodec-config` 失败并在 `~/Library/Preferences/com.carriez.RustDesk/RustDesk_hwcodec.toml` 中永久写入 `"ram_encode": []` 与 `AV_HWDEVICE_TYPE_NONE`。确认 `sysctl -n debug.phxvcn` 为 `1` 后，删除该缓存并执行 `launchctl kickstart -k gui/$(id -u)/com.carriez.RustDesk_server` 即可自动探测写入 `hevc_videotoolbox`（H.265 硬编 priority 0）及 H.264/HEVC VideoToolbox 硬解（priority 0）；在 `vcnboot.sh` 尾部加上自动检测清理逻辑即可一劳永逸避免重启复发。
 8. **Windows 习惯键位映射（可选）**：
    - 默认 PS/2 键盘上 `Win = Command`、`Alt = Option`。如需贴近 Windows 习惯（日常 `Ctrl+C/V`、终端保留 `Ctrl+C` 中断并用 `Ctrl+Shift+C/V` 粘贴、`Alt+Tab` 切窗口），推荐配合 **Karabiner-Elements** + **AltTab** 使用（注：Karabiner 仅接管本机物理 HID 键盘，测试改键请在本机物理键盘操作，勿在远控窗口中误判失效）。
